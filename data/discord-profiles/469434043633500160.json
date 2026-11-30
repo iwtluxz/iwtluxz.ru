@@ -1,23 +1,12 @@
 {
   "id": "469434043633500160",
   "guildId": "1557152366208229486",
-  "member": true,
-  "username": "garsia_dy",
-  "globalName": "Silence",
-  "displayName": "Silence",
-  "avatarHash": "4dbc1726be485f1eba6df3eb49fa2738",
-  "avatarUrl": "https://cdn.discordapp.com/avatars/469434043633500160/4dbc1726be485f1eba6df3eb49fa2738.png?size=256",
-  "badges": [
-    {
-      "id": "house-bravery",
-      "label": "HypeSquad Bravery"
-    }
-  ],
-  "primaryGuild": null,
-  "avatarDecoration": null,
-  "statusText": "",
-  "status": "offline",
+  "member": null,
+  "badges": [],
+  "status": null,
+  "statusText": null,
   "activity": null,
+  "avatarDecoration": null,
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1796005339737
+  "updatedAt": 1796039672748
 }
