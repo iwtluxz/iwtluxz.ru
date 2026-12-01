@@ -24,7 +24,12 @@
   },
   "statusText": "ww basedgod life",
   "status": "idle",
-  "activity": null,
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "Темная лошадка",
+    "state": "Юпи (@jupi_sleep)"
+  },
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1796039672747
+  "updatedAt": 1796084906384
 }
