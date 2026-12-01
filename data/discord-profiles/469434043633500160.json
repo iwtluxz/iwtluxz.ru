@@ -15,9 +15,9 @@
   ],
   "primaryGuild": null,
   "avatarDecoration": null,
-  "statusText": null,
-  "status": "offline",
+  "statusText": "",
+  "status": "online",
   "activity": null,
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1796084906385
+  "updatedAt": 1796142361130
 }

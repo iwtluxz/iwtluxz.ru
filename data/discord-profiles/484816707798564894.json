@@ -5,8 +5,8 @@
   "username": "iwtluz",
   "globalName": "//",
   "displayName": "//",
-  "avatarHash": "7176e55bcde5ea099e7a6391c8641297",
-  "avatarUrl": "https://cdn.discordapp.com/avatars/484816707798564894/7176e55bcde5ea099e7a6391c8641297.png?size=256",
+  "avatarHash": "60cf81c5f8cfeea95ce42d6e691f1b1c",
+  "avatarUrl": "https://cdn.discordapp.com/avatars/484816707798564894/60cf81c5f8cfeea95ce42d6e691f1b1c.png?size=256",
   "badges": [
     {
       "id": "house-bravery",
@@ -27,9 +27,9 @@
   "activity": {
     "type": 2,
     "name": "Dotify",
-    "details": "Темная лошадка",
+    "details": "Извини, но я не тот",
     "state": "Юпи (@jupi_sleep)"
   },
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1796084906384
+  "updatedAt": 1796142361129
 }
