@@ -237,7 +237,11 @@
       const status = $('[data-auth-status="complete"]');
       void run(async () => {
         notice(status, 'Создаём страницу…');
-        await authenticated(await post('complete', { username: $('#oauthUsername').value.trim().toLowerCase() }));
+        const params = { username: $('#oauthUsername').value.trim().toLowerCase() };
+        // Обработка реферального кода
+        const refCode = new URL(window.location).searchParams.get('ref');
+        if (refCode) params.referralCode = refCode;
+        await authenticated(await post('complete', params));
       }, status);
     });
 

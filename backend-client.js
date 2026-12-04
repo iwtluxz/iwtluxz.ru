@@ -898,7 +898,19 @@
       ownership(jsonBody(options), account);
       return rpc("builder_delete_profile");
     }
-    if (url.pathname === "/api/builder/publish") return { ...await rpc("builder_publish_profile"), url: publicUrl(account.username) };
+    if (url.pathname === "/api/builder/publish") {
+      const result = { ...await rpc("builder_publish_profile"), url: publicUrl(account.username) };
+      // Отмечаем профиль как завершенный для реферальной системы
+      if (account?.username) {
+        fetch('/api/builder/referral/mark-completed', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: account.username })
+        }).catch(err => console.error('Ошибка отметки профиля:', err));
+      }
+      return result;
+    }
     if (url.pathname === "/api/builder/assets/upload") return uploadAsset(url, options, account, assertActive);
     throw error(404, "Страница не найдена.", "not_found");
   }
