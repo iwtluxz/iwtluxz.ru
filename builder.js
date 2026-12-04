@@ -547,7 +547,6 @@
     $("#showPassword").setAttribute("aria-label", "Показать пароль");
     $("#showPassword").setAttribute("aria-pressed", "false");
     $("#confirmPassword").value = "";
-    $("#ownerClaim").value = "";
     $("#passwordForm").reset();
     previewFrame.contentWindow?.postMessage({ type: "iwtxz-profile-preview", site: { ...defaults, avatar: "", background: "", music: "", title: "", nickname: "", showDiscord: false } }, location.origin);
     writeEditor(defaults);
@@ -578,7 +577,6 @@
     status("#authStatus", "");
     $("#password").value = "";
     $("#confirmPassword").value = "";
-    $("#ownerClaim").value = "";
     setSection("profile");
     $("#accountLoadState").classList.remove("hidden");
     $("#retryAccountLoad").classList.add("hidden");
@@ -738,12 +736,6 @@
     finally { input.disabled = false; input.value = ""; uploadCount -= 1; updateBusy(); }
   }
 
-  function updateOwnerClaimField() {
-    const username = $("#username").value.trim().toLowerCase();
-    const reserved = ["iwtlu", "shakzy", "strelok", "strelokk", "icetearz", "eris"].includes(username);
-    $("#ownerClaimField").classList.toggle("hidden", authMode !== "signup" || !reserved);
-  }
-  $("#username").addEventListener("input", updateOwnerClaimField);
   all("[data-auth-mode]").forEach((button) => button.addEventListener("click", () => {
     $("#switchToLogin").classList.add("hidden");
     authMode = button.dataset.authMode;
@@ -755,7 +747,6 @@
     $("#password").autocomplete = signup ? "new-password" : "current-password";
     $("#authHeading").textContent = signup ? "Создать страницу" : "Войти";
     $("#authSubmit").textContent = signup ? "Создать страницу" : "Войти";
-    updateOwnerClaimField();
     status("#authStatus", "");
   }));
 
@@ -779,7 +770,6 @@
     $("#switchToLogin").classList.add("hidden");
     const credentials = { username: $("#username").value.trim(), password: $("#password").value };
     let signedIn = false;
-    if (mode === "signup" && $("#ownerClaim").value.trim()) credentials.ownerClaim = $("#ownerClaim").value.trim();
     all("#authForm button, [data-auth-mode]").forEach((button) => { button.disabled = true; });
     try {
       status("#authStatus", mode === "signup" ? "Создаём аккаунт…" : "Входим…");

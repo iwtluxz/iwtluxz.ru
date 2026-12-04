@@ -269,6 +269,29 @@ test("registration links open signup directly with password confirmation", async
   } finally { ui.close(); }
 });
 
+test("registration works without the removed owner code field", async () => {
+  let credentials;
+  const ui = loadBuilder(async (path, options) => {
+    if (path.endsWith("/signup")) credentials = JSON.parse(options.body);
+    return response(path);
+  }, "?auth=signup");
+  try {
+    ui.elements.get("username").value = "alice";
+    ui.elements.get("password").value = "Test-password-123!";
+    ui.elements.get("confirmPassword").value = "Test-password-123!";
+    await ui.elements.get("authForm").fire("submit");
+    assert.deepEqual(credentials, { username: "alice", password: "Test-password-123!" });
+    assert.equal(ui.body.classList.contains("auth-locked"), false);
+  } finally { ui.close(); }
+});
+
+test("editor markup keeps Russian text readable", () => {
+  assert.match(markup, /data-auth-mode="login"[^>]*>Вход</);
+  assert.match(markup, /data-auth-mode="signup"[^>]*>Регистрация</);
+  assert.match(markup, /data-section="profile"[^>]*.*?<span class="tab-label">Профиль<\/span>/);
+  assert.doesNotMatch(markup, /Р[џќљµѕ°єїґѓёі]|С[ЂЃЏ‚„‹]|вЂ|�/);
+});
+
 test("a save that drops the selected decoration keeps the choice and never reports success", async () => {
   let publishCalls=0;
   const ui=loadBuilder(async path=>{
