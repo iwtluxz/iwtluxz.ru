@@ -25,11 +25,11 @@
   "statusText": "ww basedgod life",
   "status": "idle",
   "activity": {
-    "type": 0,
-    "name": "Red Dead Redemption 2",
-    "details": "",
-    "state": "Играет Red Dead Online – задание стрелка (сюжет)"
+    "type": 2,
+    "name": "Dotify",
+    "details": "Song 404",
+    "state": "cho-nada"
   },
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1796405857667
+  "updatedAt": 1796426777069
 }

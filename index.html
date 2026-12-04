@@ -12,7 +12,7 @@
   <script src="profile-links.js?v=40c61c4a7df8" defer></script>
   <script src="vendor/supabase-2.102.0.min.js" defer></script>
   <script src="backend-config.js?v=1353af5aba7d" defer></script>
-  <script src="backend-client.js?v=f4314ac00886" defer></script>
+  <script src="backend-client.js?v=1c480071a671" defer></script>
   <script src="profile-decorations.js?v=f054d93c0896" defer></script>
   <script src="profile-features.js?v=612e9198ee62" defer></script>
   <script src="music-library.js?v=2fab4296d8bb" defer></script>
@@ -22,7 +22,7 @@
   <script src="profile-scene.js?v=deee37ec1aa5" defer></script>
   <script src="profile-layout.js?v=04e1ead1c406" defer></script>
   <script src="site-audio-config.js?v=2ef578a39d63" defer></script>
-  <script src="auth-ui.js?v=d7a0853fbe0b" defer></script>
+  <script src="auth-ui.js?v=ac61c508176f" defer></script>
   <script src="discord-badges.js?v=1637b0a4abd4" defer></script>
   <script src="builder-discord-badges.js?v=0dfb6a1ce948" defer></script>
   <script src="profile-badge-overflow.js?v=773a662ee0c8" defer></script>
@@ -57,9 +57,7 @@
       <form id="authForm" class="auth-form">
         <label class="field">Р›РѕРіРёРЅ<input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="username" minlength="3" maxlength="32" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{2,31}" required><span class="hint">3вЂ“32 В· aвЂ“z, 0вЂ“9, _ Рё -</span></label>
         <label class="field">РџР°СЂРѕР»СЊ<span class="password-field"><input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required><button id="showPassword" class="password-eye" type="button" aria-label="РџРѕРєР°Р·Р°С‚СЊ РїР°СЂРѕР»СЊ" aria-pressed="false">РџРѕРєР°Р·Р°С‚СЊ</button></span></label>
-        <label class="field hidden" id="confirmPasswordField">Р•С‰С‘ СЂР°Р·<input id="confirmPassword" type="password" autocomplete="new-password" maxlength="128"><span class="hint">РћС‚ 8 СЃРёРјРІРѕР»РѕРІ</span></label>
-        <label class="field hidden" id="ownerClaimField">РљРѕРґ РІР»Р°РґРµР»СЊС†Р° СЃС‚СЂР°РЅРёС†С‹<input id="ownerClaim" type="password" autocomplete="off" maxlength="128"><span class="hint">Р­С‚РѕС‚ Р»РѕРіРёРЅ Р·Р°РєСЂРµРїР»С‘РЅ Р·Р° СЃСѓС‰РµСЃС‚РІСѓСЋС‰РµР№ СЃС‚СЂР°РЅРёС†РµР№. Р”Р»СЏ РїРµСЂРІРѕРіРѕ СЃРѕР·РґР°РЅРёСЏ Р°РєРєР°СѓРЅС‚Р° РЅСѓР¶РµРЅ РѕРґРЅРѕСЂР°Р·РѕРІС‹Р№ РєРѕРґ РІР»Р°РґРµР»СЊС†Р°.</span></label>
-        <button class="button primary auth-submit" id="authSubmit" type="submit">Р’РѕР№С‚Рё</button>
+        <label class="field hidden" id="confirmPasswordField">Р•С‰С‘ СЂР°Р·<input id="confirmPassword" type="password" autocomplete="new-password" maxlength="128"><span class="hint">РћС‚ 8 СЃРёРјРІРѕР»РѕРІ</span></label><button class="button primary auth-submit" id="authSubmit" type="submit">Р’РѕР№С‚Рё</button>
         <p class="status" id="authStatus" role="status" aria-live="polite">РџСЂРѕРІРµСЂСЏРµРј РІС…РѕРґвЂ¦</p>
         <button class="text-button hidden" id="switchToLogin" type="button">РџРµСЂРµР№С‚Рё РєРѕ РІС…РѕРґСѓ СЃ СЌС‚РёРј Р»РѕРіРёРЅРѕРј</button>
       </form>
@@ -74,7 +72,6 @@
         <button class="nav-button" data-section="appearance" type="button" title="Р¤РѕРЅ СЃС‚СЂР°РЅРёС†С‹, С†РІРµС‚ Рё С€СЂРёС„С‚"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/></svg><span class="tab-label">РћС„РѕСЂРјР»РµРЅРёРµ</span></button>
         <button class="nav-button" data-section="music" type="button" title="РўСЂРµРє, Р±РёР±Р»РёРѕС‚РµРєР° Рё РїР»РµРµСЂ"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><span class="tab-label">РњСѓР·С‹РєР°</span></button>
         <button class="nav-button" data-section="links" type="button" title="РЎРѕС†СЃРµС‚Рё Рё РєР°СЂС‚РѕС‡РєР° Discord"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg><span class="tab-label">РЎРѕС†СЃРµС‚Рё</span></button>
-        <button class="nav-button" data-section="referral" type="button" title="Р РµС„РµСЂР°Р»СЊРЅР°СЏ СЃРёСЃС‚РµРјР° Рё Р·РЅР°С‡РєРё Diamond"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 7.3h7.7L15 14l3 7.3L12 19l-6 2.3 3-7.3L2.3 9.3H10L12 2z"/></svg><span class="tab-label">Р РµС„РµСЂР°Р»СЊРЅР°СЏ СЃРёСЃС‚РµРјР°</span></button>
         <button class="nav-button" data-section="referral" type="button" title="Реферальная система и значки Diamond"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 7.3h7.7L15 14l3 7.3L12 19l-6 2.3 3-7.3L2.3 9.3H10L12 2z"/></svg><span class="tab-label">Рефералы</span></button>
         <button class="nav-button" data-section="security" type="button" title="Р’С…РѕРґ, РїРѕС‡С‚Р° Рё РїР°СЂРѕР»СЊ"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9.5 12l2 2 3.5-4"/></svg><span class="tab-label">РђРєРєР°СѓРЅС‚</span></button>
       </nav>
@@ -1054,7 +1051,10 @@
   <script src="referral-system.js" defer></script>
   <script src="referral-init.js" defer></script>
   <link rel="stylesheet" href="referral-system.css">
+<<<<<<< HEAD
 
+=======
+>>>>>>> 959053847474e0073b69b2e3277bc8600bec757f
   <script src="referral-auth.js" defer></script>
   <script src="referral-system.js" defer></script>
   <script src="referral-init.js" defer></script>
