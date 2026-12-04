@@ -23,13 +23,8 @@
     "skuId": "1252404760448077864"
   },
   "statusText": "ww basedgod life",
-  "status": "idle",
-  "activity": {
-    "type": 0,
-    "name": "Red Dead Redemption 2",
-    "details": "",
-    "state": "Бездействует в Red Dead Redemption 2"
-  },
+  "status": "offline",
+  "activity": null,
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1796314720394
+  "updatedAt": 1796374610870
 }
