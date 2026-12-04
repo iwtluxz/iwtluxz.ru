@@ -16,7 +16,12 @@
   "primaryGuild": null,
   "avatarDecoration": null,
   "statusText": "Между нами пропасть-пропасть\nЯ пропадал, погибал, оживал",
-  "status": "offline",
-  "activity": null,
-  "updatedAt": 1796374609152
+  "status": "dnd",
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "романтик",
+    "state": "KRISTIEE"
+  },
+  "updatedAt": 1796405855618
 }

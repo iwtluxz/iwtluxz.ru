@@ -23,8 +23,13 @@
     "skuId": "1252404760448077864"
   },
   "statusText": "ww basedgod life",
-  "status": "offline",
-  "activity": null,
+  "status": "idle",
+  "activity": {
+    "type": 0,
+    "name": "Red Dead Redemption 2",
+    "details": "",
+    "state": "Играет Red Dead Online – задание стрелка (сюжет)"
+  },
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1796374610870
+  "updatedAt": 1796405857667
 }
