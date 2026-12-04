@@ -15,13 +15,13 @@
   ],
   "primaryGuild": null,
   "avatarDecoration": null,
-  "statusText": "i hope you know you're everything to me",
+  "statusText": "Между нами пропасть-пропасть\nЯ пропадал, погибал, оживал",
   "status": "dnd",
   "activity": {
-    "type": 0,
-    "name": "Counter-Strike 2",
-    "details": "",
-    "state": ""
+    "type": 2,
+    "name": "Dotify",
+    "details": "романтик",
+    "state": "KRISTIEE"
   },
-  "updatedAt": 1795362937877
+  "updatedAt": 1796405855618
 }

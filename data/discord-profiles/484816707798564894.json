@@ -5,8 +5,8 @@
   "username": "iwtluz",
   "globalName": "//",
   "displayName": "//",
-  "avatarHash": "7176e55bcde5ea099e7a6391c8641297",
-  "avatarUrl": "https://cdn.discordapp.com/avatars/484816707798564894/7176e55bcde5ea099e7a6391c8641297.png?size=256",
+  "avatarHash": "60cf81c5f8cfeea95ce42d6e691f1b1c",
+  "avatarUrl": "https://cdn.discordapp.com/avatars/484816707798564894/60cf81c5f8cfeea95ce42d6e691f1b1c.png?size=256",
   "badges": [
     {
       "id": "house-bravery",
@@ -25,11 +25,11 @@
   "statusText": "ww basedgod life",
   "status": "idle",
   "activity": {
-    "type": 2,
-    "name": "Dotify",
-    "details": "2hollis - God [cross rebirth]",
-    "state": "cross"
+    "type": 0,
+    "name": "Red Dead Redemption 2",
+    "details": "",
+    "state": "Играет Red Dead Online – задание стрелка (сюжет)"
   },
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1795363205380
+  "updatedAt": 1796405857667
 }
