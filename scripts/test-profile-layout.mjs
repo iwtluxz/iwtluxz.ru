@@ -8,12 +8,12 @@ function nodeFixture(box={left:100,top:100,width:200,height:50}){
   const node={style:{getPropertyValue:key=>values.get(key)||'',setProperty:(key,value)=>values.set(key,value)},getAttribute:key=>attributes.get(key)??null,setAttribute:(key,value)=>attributes.set(key,value),removeAttribute:key=>attributes.delete(key),dataset:{},classList:{add(...names){names.forEach(name=>classes.add(name));},toggle(name,on){on?classes.add(name):classes.delete(name);},contains:name=>classes.has(name),remove(...names){names.forEach(name=>classes.delete(name));}},parentElement:null,focus(){},setPointerCapture(){},releasePointerCapture(){},closest(){return node;},remove(){node.removed=true;},getBoundingClientRect(){const offsets=String(values.get('translate')||'').match(/-?[\d.]+/g)||[];const x=Number(offsets[0])||0,y=Number(offsets[1])||0;return {...box,left:box.left+x,top:box.top+y,right:box.left+x+box.width,bottom:box.top+y+box.height};}};
   return {node,values,box,classes};
 }
-function fixture(preview=true,nameNode=null,viewNode=null,diamonds=[],avatarNode=null){
+function fixture(preview=true,nameNode=null,viewNode=null,diamonds=[],avatarNode=null,discordNode=null){
   const listeners=new Map(),messages=[],classes=new Set(),frames=new Map(),timers=new Map(),created=[];let sequence=0,resizeCallback,motionCallback;
   const body={classList:{add(...names){names.forEach(name=>classes.add(name));},toggle(name,on){on?classes.add(name):classes.delete(name);},contains:name=>classes.has(name),remove(...names){names.forEach(name=>classes.delete(name));}},append(...nodes){created.push(...nodes);}};
   const window={parent:preview?{postMessage:(data,origin)=>messages.push({...data,origin})}:null};if(!preview)window.parent=window;
   const addEventListener=(name,fn)=>{listeners.set(name,[...(listeners.get(name)||[]),fn]);};
-  const document={title:'Original | iwtxz',body,hidden:false,addEventListener,querySelector:selector=>selector.includes('.profile-avatar-frame')?avatarNode:selector.includes('#profileName')?nameNode:selector==='.iwtxz-profile-views'?viewNode:null,querySelectorAll:selector=>selector==='.referral-diamond[data-referral-x][data-referral-y]'?diamonds:[],createElement:()=>nodeFixture().node};
+  const document={title:'Original | iwtxz',body,hidden:false,addEventListener,querySelector:selector=>selector.includes('.profile-avatar-frame')?avatarNode:selector.includes('#profileName')?nameNode:selector.includes('.discord-profile')?discordNode:selector==='.iwtxz-profile-views'?viewNode:null,querySelectorAll:selector=>selector==='.referral-diamond[data-referral-x][data-referral-y]'?diamonds:[],createElement:()=>nodeFixture().node};
   const motion={matches:false,addEventListener:(name,callback)=>{motionCallback=callback;}};
   const context=vm.createContext({window,document,location:{search:preview?'?preview=1':'',origin:'https://iwtxz.su'},innerWidth:800,innerHeight:600,getComputedStyle:()=>({zoom:'1'}),URLSearchParams,AbortController,MutationObserver:class{observe(){}disconnect(){}},ResizeObserver:class{constructor(callback){resizeCallback=callback;}observe(){}unobserve(){}disconnect(){}},matchMedia:()=>motion,addEventListener,requestAnimationFrame:callback=>{frames.set(++sequence,callback);return sequence;},cancelAnimationFrame:id=>frames.delete(id),setTimeout:callback=>{timers.set(++sequence,callback);return sequence;},clearTimeout:id=>timers.delete(id)});
   vm.runInContext(source,context);
@@ -178,16 +178,42 @@ test('a centered public Diamond stays centered when it collides with a larger bl
   layout.dispose();
 });
 
-test('Diamond avoids the avatar developer tooltip even when it is hidden',()=>{
+test('the developer tooltip does not move the avatar or Diamond',()=>{
   const avatar=nodeFixture({left:370,top:270,width:60,height:60}),diamond=nodeFixture({left:385,top:225,width:30,height:30});
-  const tooltip={getBoundingClientRect(){const r=avatar.node.getBoundingClientRect();return {left:r.left-20,right:r.right+20,top:r.top-35,bottom:r.top-5,width:100,height:30};}};
+  let shown=false;
+  const tooltip={getBoundingClientRect(){const r=avatar.node.getBoundingClientRect(),top=r.top-(shown?41:35);return {left:r.left-20,right:r.right+20,top,bottom:top+30,width:100,height:30};}};
   avatar.node.querySelector=selector=>selector==='.avatar-badge'?tooltip:null;
   Object.assign(diamond.node.dataset,{referralX:'50',referralY:'40'});
   const page=fixture(false,null,null,[diamond.node],avatar.node),layout=page.api.create();
   layout.apply({layoutVersion:2,objectPositions:{avatar:{x:0,y:0}}});page.flush();
-  const badge=diamond.node.getBoundingClientRect(),hint=tooltip.getBoundingClientRect();
+  const badge=diamond.node.getBoundingClientRect(),hint=tooltip.getBoundingClientRect(),avatarRect=avatar.node.getBoundingClientRect();
   assert.equal(badge.left+badge.width/2,400);
-  assert.ok(badge.bottom<hint.top,'the tooltip remains clear above the avatar');
+  assert.equal(avatarRect.top+avatarRect.height/2,300,'Diamond must not move the avatar or its tooltip');
+  assert.ok(badge.bottom>hint.top,'the tooltip may overlap Diamond');
+  shown=true;
+  page.emit('transitionend',{target:{classList:{contains:name=>name==='avatar-badge'}}});page.flush();
+  assert.equal(avatar.node.getBoundingClientRect().top,avatarRect.top);
+  assert.equal(diamond.node.getBoundingClientRect().top,badge.top);
+  layout.dispose();
+});
+
+test('dragging the Discord card does not push other profile blocks',()=>{
+  const name=nodeFixture({left:310,top:270,width:180,height:60}),discord=nodeFixture({left:310,top:430,width:180,height:60});
+  const page=fixture(true,name.node,null,[],null,discord.node),layout=page.api.create();
+  layout.apply({owner:'alice',layoutVersion:2,objectPositions:{name:{x:0,y:0},discord:{x:0,y:20}}});page.flush();
+  layout.setEditing(true);layout.setGrid({snap:false});
+  const nameBefore=name.node.getBoundingClientRect(),start=discord.node.getBoundingClientRect(),event={target:discord.node,pointerId:1,button:0,preventDefault(){},stopPropagation(){}};
+  page.emit('pointerdown',{...event,clientX:start.left+90,clientY:start.top+30});
+  page.emit('pointermove',{...event,clientX:400,clientY:280});page.flush();
+  const moved=discord.node.getBoundingClientRect();
+  assert.equal(name.node.getBoundingClientRect().top,nameBefore.top);
+  page.emit('pointerup',event);page.flush();
+  assert.equal(name.node.getBoundingClientRect().top,nameBefore.top);
+  assert.equal(discord.node.getBoundingClientRect().top,moved.top);
+  assert.ok(moved.bottom<=nameBefore.top||moved.top>=nameBefore.bottom);
+  layout.setEditing(false);page.flush();
+  assert.equal(name.node.getBoundingClientRect().top,nameBefore.top);
+  assert.equal(discord.node.getBoundingClientRect().top,moved.top);
   layout.dispose();
 });
 

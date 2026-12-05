@@ -29,26 +29,20 @@
   }
   function resolveOverlaps(blocks,height,allowOverflow){
     const gap=10,placed=[],result=new Map();
-    const bounds=(block,rect,other)=>{
-      if(block.key!=='avatar'||!block.badgeRect||!other.key.startsWith('diamond:'))return rect;
-      const badge=block.badgeRect,dx=rect.left-block.rect.left,dy=rect.top-block.rect.top;
-      return {left:Math.min(rect.left,badge.left+dx),top:Math.min(rect.top,badge.top+dy),right:Math.max(rect.right,badge.right+dx),bottom:Math.max(rect.bottom,badge.bottom+dy)};
-    };
     for(const block of blocks){
       const {key,rect}=block,w=rect.width,h=rect.height,left=rect.left;
       const top=Math.max(gap,rect.top),ys=[top,gap];
       for(const other of placed){
-        const own=bounds(block,{left,top,right:left+w,bottom:top+h},other.block);
-        const occupied=bounds(other.block,other.rect,block);
-        ys.push(occupied.top-gap-(own.bottom-top),occupied.bottom+gap-(own.top-top));
+        ys.push(other.rect.top-h-gap,other.rect.bottom+gap);
       }
       let best=null,bestCost=Infinity;
       for(const y of ys){
         if(y<gap)continue;
         const candidate={left,top:y,right:left+w,bottom:y+h};
         if(placed.some(other=>{
-          const own=bounds(block,candidate,other.block),occupied=bounds(other.block,other.rect,block);
-          return own.left<occupied.right+gap&&own.right>occupied.left-gap&&own.top<occupied.bottom+gap;
+          const occupied=other.rect;
+          return candidate.left<occupied.right+gap&&candidate.right>occupied.left-gap&&candidate.top<occupied.bottom+gap&&
+            (block.order===other.block.order||candidate.bottom>occupied.top-gap);
         }))continue;
         const overflow=Math.max(0,candidate.bottom-(height-gap));
         const cost=(allowOverflow?0:overflow*overflow*1000000)+(y-top)**2;
@@ -140,14 +134,11 @@
         if(style.display==='none'||style.visibility==='hidden')continue;
         const point=key.startsWith('diamond:')?badgePositions.get(key):positions[key];
         const order=modelVersion>=2&&point?(.5+point.y/80)*(overflow?layoutHeight:innerHeight):rect.top+scroll+rect.height/2;
-        const badge=key==='avatar'?node.querySelector?.('.avatar-badge'):null;
-        const badgeBox=badge?.getBoundingClientRect();
-        // The tooltip rises when shown, so reserve that space even while it is hidden.
-        const badgeRect=badgeBox?.width&&badgeBox.height?{left:badgeBox.left,top:badgeBox.top+scroll-8,right:badgeBox.right,bottom:badgeBox.bottom+scroll}:null;
-        blocks.push({key,node,order,badgeRect,rect:{left:rect.left,top:rect.top+scroll,width:rect.width,height:rect.height}});
+        blocks.push({key,node,order,rect:{left:rect.left,top:rect.top+scroll,width:rect.width,height:rect.height}});
       }
       const rank=key=>key.startsWith('diamond:')?keys.length+1:key==='volume'?keys.length:keys.indexOf(key);
-      blocks.sort((a,b)=>a.order-b.order||rank(a.key)-rank(b.key));
+      const active=editing?selected:'';
+      blocks.sort((a,b)=>Number(a.key===active)-Number(b.key===active)||rank(a.key)-rank(b.key));
       const requiredHeight=Math.max(innerHeight,Math.ceil(blocks.reduce((sum,block)=>sum+block.rect.height+10,10)));
       if(overflow&&layoutHeight!==requiredHeight){layoutHeight=requiredHeight;scheduleRender();return;}
       const resolved=resolveOverlaps(blocks,overflow?layoutHeight:innerHeight,overflow);
@@ -296,7 +287,7 @@
     }
     addEventListener('iwtxz-profile-views-ready',refreshNodes,{signal:signal.signal});
     addEventListener('iwtxz-referral-badges-ready',refreshNodes,{signal:signal.signal});
-    addEventListener('resize',()=>{if(overflow){overflow=false;document.body.classList.remove('iwtxz-layout-overflow');spacer?.remove();spacer=null;}scheduleRender();},{passive:true,signal:signal.signal});document.addEventListener('transitionend',scheduleRender,{capture:true,signal:signal.signal});document.addEventListener('animationend',scheduleRender,{capture:true,signal:signal.signal});document.addEventListener('load',scheduleRender,{capture:true,signal:signal.signal});
+    addEventListener('resize',()=>{if(overflow){overflow=false;document.body.classList.remove('iwtxz-layout-overflow');spacer?.remove();spacer=null;}scheduleRender();},{passive:true,signal:signal.signal});document.addEventListener('transitionend',event=>{if(!event.target?.classList?.contains('avatar-badge'))scheduleRender();},{capture:true,signal:signal.signal});document.addEventListener('animationend',scheduleRender,{capture:true,signal:signal.signal});document.addEventListener('load',scheduleRender,{capture:true,signal:signal.signal});
     document.fonts?.addEventListener?.('loadingdone',scheduleRender,{signal:signal.signal});document.fonts?.ready.then(scheduleRender);
     document.addEventListener('visibilitychange',runTyping,{signal:signal.signal});addEventListener('iwtxz-preview-visibility',event=>{paused=event.detail===false;runTyping();},{signal:signal.signal});reduced.addEventListener('change',runTyping,{signal:signal.signal});
     const observer=new MutationObserver(scheduleRender);observer.observe(document.body,{attributes:true,attributeFilter:['class'],childList:true});
