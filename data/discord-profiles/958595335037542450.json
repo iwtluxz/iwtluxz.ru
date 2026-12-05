@@ -16,7 +16,12 @@
   "primaryGuild": null,
   "avatarDecoration": null,
   "statusText": "Между нами пропасть-пропасть\nЯ пропадал, погибал, оживал",
-  "status": "offline",
-  "activity": null,
-  "updatedAt": 1796426539910
+  "status": "dnd",
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "Limp Bizkit - Rollin Original",
+    "state": "Maks SoratNik"
+  },
+  "updatedAt": 1796455983702
 }
