@@ -5,6 +5,7 @@
   const revealProfile = () => document.documentElement.classList.remove("iwtxz-profile-pending");
   const servicePlayer = window.IwtxzMusicServices?.createPlayer();
   if (!/^[a-z0-9_-]{3,32}$/.test(profile || "") || window.location.protocol === "file:") { revealProfile(); return; }
+  void window.IwtxzReferralDisplay?.render(profile);
   const nicknameBadges = document.createElement("div");
   nicknameBadges.className = "iwtxz-profile-badges";
   nicknameBadges.setAttribute("aria-label", "Украшения профиля");

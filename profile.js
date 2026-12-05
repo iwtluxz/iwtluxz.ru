@@ -246,6 +246,7 @@
     const sourceChanged = (audio.getAttribute("src")||"") !== (window.IwtxzMusicServices?.source(site.music)?"":site.music);
     const ownerChanged = currentSite?.owner !== site.owner;
     currentSite = site;
+    if (ownerChanged) void window.IwtxzReferralDisplay?.render(site.owner);
     document.title = `${site.title || site.nickname} | iwtxz`;
     document.documentElement.style.setProperty("--accent", /^#[0-9a-f]{6}$/i.test(site.accentColor) ? site.accentColor : "#f5f5f7");
     const avatarSize = Number(site.avatarSize);
@@ -366,6 +367,10 @@
     pageMessage.textContent = "Настрой свою страницу в редакторе";
     window.addEventListener("message", (event) => {
       if (event.source !== window.parent || event.origin !== window.location.origin) return;
+      if (event.data?.type === "iwtxz-referral-preview") {
+        window.IwtxzReferralDisplay?.preview(event.data.badges);
+        return;
+      }
       if(event.data?.type==='iwtxz-preview-visibility'){
         previewSuspended=event.data.visible===false;
         document.body.classList.toggle('is-preview-paused',previewSuspended);

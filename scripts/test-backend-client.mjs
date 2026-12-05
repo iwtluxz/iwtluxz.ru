@@ -98,6 +98,7 @@ function load(overrides = {}) {
     }
   };
   const window = {
+    IwtxzReferralAuth: state.referralAuth,
     IWTXZ_BACKEND_CONFIG: state.config === undefined ? { ...goodConfig } : state.config,
     location: { origin: "https://iwtxz.ru" },
     crypto: webcrypto,
@@ -212,6 +213,17 @@ test("registration normalizes the username and passes owner claim only to manage
   assert.equal(signup.credentials.options.data.owner_claim, "one-time-claim");
   assert.equal(signup.credentials.options.data.username, "strelokk");
   assert.equal(state.calls.some((call) => call.method === "rpc"), false);
+});
+
+test("signup attaches the referral only at account creation and clears it after success", async () => {
+  const code = "a".repeat(32);
+  let cleared = false;
+  const { api, state } = load({ active: false, referralAuth: { code: () => code, clear: () => { cleared = true; } } });
+  await api.request("/api/builder/auth/signup", post({ username: "alice", password: "New-test-password-5!" }));
+  assert.equal(state.calls.find(call => call.method === "signUp").credentials.options.data.referral_code, code);
+  assert.equal(cleared, true);
+  const failed = load({ active: false, signupError: authError("signup_disabled"), referralAuth: { code: () => code, clear: () => { throw new Error("must not clear"); } } });
+  await assert.rejects(failed.api.request("/api/builder/auth/signup", post({ username: "alice", password: "New-test-password-5!" })));
 });
 
 test("email-confirmation misconfiguration never pretends registration also signed in", async () => {

@@ -504,6 +504,7 @@
 
   function setSection(name) {
     if(name==='security') void authUi?.refreshAccount();
+    if (name === "referral" && accountReady) void window.IwtxzReferralPanel?.open();
     musicCatalog?.close();
     if (name === "music" && accountReady) {
       musicCatalog?.open(currentSite.music);
@@ -515,13 +516,14 @@
       button.classList.toggle("active", active);
       if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
     });
-    $("#editorActions").classList.toggle("hidden", name === "security");
+    $("#editorActions").classList.toggle("hidden", name === "security" || name === "referral");
     const panel = $(".editor-panel");
     if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth" });
   }
 
   function resetSession() {
     authUi?.reset();
+    window.IwtxzReferralPanel?.reset();
     window.IwtxzDiscordDialog?.close({immediate:true,restoreFocus:false});
     if(previewExpanded)expandPreview(false);
     musicLibrary?.reset(); musicCatalog?.reset(); previousEffects = null;

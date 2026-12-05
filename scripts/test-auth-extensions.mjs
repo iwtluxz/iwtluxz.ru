@@ -46,6 +46,7 @@ function fixture(options = {}) {
   const currentUrl = new URL(options.url || 'https://iwtxz.su/index.html');
   const storage = { getItem: key => state.storage.get(key) || null, setItem: (key, value) => state.storage.set(key, value), removeItem: key => state.storage.delete(key) };
   const window = {
+    IwtxzReferralAuth: options.referralAuth,
     IWTXZ_BACKEND_CONFIG: { provider: 'supabase', url: project, publishableKey: 'sb_publishable_fixture', usernameAuthUrl: `${project}/functions/v1/account-login` },
     location: { href: currentUrl.href, origin: currentUrl.origin },
     history: { replaceState(_state, _unused, url) { state.cleanedUrl = url; window.location.href = url; } },
@@ -214,6 +215,18 @@ test('only verified OAuth identities receive username setup and claim through au
   const forged = fixture({ noProfile: true, user: { id: uid, user_metadata: { provider: 'google' } } });
   await assert.rejects(forged.api.request('/api/builder/auth/complete', post({ username: 'owned' })), { code: 'oauth_required' });
   await assert.rejects(forged.api.request('/api/builder/auth/me'), { code: 'backend_setup_required' });
+});
+
+test('OAuth profile setup attaches the saved referral only once', async () => {
+  const code = 'a'.repeat(32);
+  let cleared = false;
+  const { api, state } = fixture({ noProfile: true, user: { id: uid, identities: [{ provider: 'google' }] }, referralAuth: { code: () => code, clear: () => { cleared = true; } } });
+  assert.equal((await api.request('/api/builder/auth/me')).needsUsername, true);
+  await api.request('/api/builder/auth/complete', post({ username: 'new_user' }));
+  const rpc = state.calls.find(call => call[0] === 'rpc');
+  assert.equal(rpc[1], 'builder_complete_oauth_referral');
+  assert.equal(rpc[2].referral_code, code);
+  assert.equal(cleared, true);
 });
 
 test('real vendored SDK: PKCE recovery preserves verifier, bypasses an expired session and requires password reset', { timeout: 3000 }, async () => {

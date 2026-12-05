@@ -478,6 +478,7 @@
     if (recoveryFor(session.session.user)) return { user: null, recoveryRequired: true };
     try {
       const account = await requireAccount(assertActive);
+      if (window.IwtxzReferralAuth?.code()) window.IwtxzReferralAuth.clear();
       return { user: { username: account.username }, ...(callback?.emailConfirmed ? { emailConfirmed: true } : {}) };
     } catch (cause) {
       assertActive();
@@ -505,6 +506,8 @@
     let result;
     if (mode === "signup") {
       const data = { username };
+      const referralCode = window.IwtxzReferralAuth?.code();
+      if (referralCode) data.referral_code = referralCode;
       const ownerClaim = body.ownerClaim ?? body.owner_claim;
       if (reservedUsernames.has(username) && !ownerClaim) {
         throw error(409, "Этот логин закреплён за существующей страницей. Для регистрации владельца нужен код подтверждения.", "reserved_username");
@@ -542,6 +545,7 @@
       await getClient().auth.signOut({ scope: "local" });
       throw error(409, "Логин аккаунта не совпадает с профилем. Обратись к владельцу сайта.", "identity_mismatch");
     }
+    if (mode === "signup" && window.IwtxzReferralAuth?.code()) window.IwtxzReferralAuth.clear();
     return { user: { username: account.username } };
   }
 
@@ -587,6 +591,9 @@
     if (mode === "oauth") {
       if (!oauthProviders.has(body.provider)) throw error(400, "Этот способ входа не поддерживается.", "invalid_provider");
       const link = body.link === true;
+      if (!link && window.IwtxzReferralAuth && !window.IwtxzReferralAuth.canReturnFromOAuth()) {
+        throw error(400, "Для регистрации по приглашению разреши хранение данных в браузере.", "referral_storage_unavailable");
+      }
       const instance = getClient();
       const providerResponse = await timedFetch(clientContexts.get(instance), `${config().url}/auth/v1/settings`, { headers: { apikey: config().key } });
       let providerSettings;
@@ -631,9 +638,13 @@
     if (mode === "complete") {
       if (!isOAuthUser(user)) throw error(403, "Сначала войди через Google или Discord.", "oauth_required");
       const username = normalizeUsername(body.username);
-      throwIfError(await getClient().rpc("builder_complete_oauth_profile", { requested_username: username }));
+      const referralCode = window.IwtxzReferralAuth?.code();
+      const name = referralCode ? "builder_complete_oauth_referral" : "builder_complete_oauth_profile";
+      const params = referralCode ? { requested_username: username, referral_code: referralCode } : { requested_username: username };
+      throwIfError(await getClient().rpc(name, params));
       assertActive();
       const account = await accountForUser(user, assertActive);
+      if (referralCode) window.IwtxzReferralAuth.clear();
       return { user: { username: account.username } };
     }
     throw error(404, "Страница не найдена.", "not_found");
@@ -796,7 +807,7 @@
     const url = new URL(path, window.location.origin);
     const method = String(options.method || "GET").toUpperCase();
     const mode = url.pathname.split("/").pop();
-    const isGet = ["/api/builder/auth/me", "/api/builder/auth/account", "/api/builder/music/library"].includes(url.pathname) || /^\/api\/builder\/sites\/(list|get)$/.test(url.pathname) || /^\/api\/builder\/profile\/[a-z0-9_-]+$/i.test(url.pathname);
+    const isGet = ["/api/builder/auth/me", "/api/builder/auth/account", "/api/builder/music/library", "/api/builder/referral/dashboard"].includes(url.pathname) || /^\/api\/builder\/sites\/(list|get)$/.test(url.pathname) || /^\/api\/builder\/profile\/[a-z0-9_-]+$/i.test(url.pathname);
     if (method !== (isGet ? "GET" : "POST")) throw error(405, isGet ? "Используйте GET." : "Используйте POST.", "method_not_allowed");
     if (url.pathname === "/api/builder/auth/me") return getMe(assertActive);
     if (/^\/api\/builder\/auth\/(signup|login)$/.test(url.pathname)) return authenticate(mode, jsonBody(options), assertActive);
@@ -815,6 +826,11 @@
     }
     const account = await requireAccount(assertActive);
     assertActive();
+    if (url.pathname === "/api/builder/referral/dashboard") return rpc("builder_referral_dashboard");
+    if (url.pathname === "/api/builder/referral/badge") {
+      const body = jsonBody(options);
+      return rpc("builder_referral_save_badge", { badge_id: body.id, badge_color: body.color, badge_visible: body.visible, badge_x: body.x, badge_y: body.y });
+    }
     if (/^\/api\/builder\/music\/(library|import|remember|remove)$/.test(url.pathname)) return requestMusic(mode, options, assertActive);
     if (url.pathname === "/api/builder/auth/password") {
       const body = jsonBody(options);
@@ -900,15 +916,6 @@
     }
     if (url.pathname === "/api/builder/publish") {
       const result = { ...await rpc("builder_publish_profile"), url: publicUrl(account.username) };
-      // Отмечаем профиль как завершенный для реферальной системы
-      if (account?.username) {
-        fetch('/api/builder/referral/mark-completed', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: account.username })
-        }).catch(err => console.error('Ошибка отметки профиля:', err));
-      }
       return result;
     }
     if (url.pathname === "/api/builder/assets/upload") return uploadAsset(url, options, account, assertActive);
@@ -947,5 +954,15 @@
     return rows.filter(row => typeof row?.username === "string").map(row => ({ ...row, publicUrl: publicUrl(row.username) }));
   }
 
-  window.IwtxzBackend = Object.freeze({ isConfigured, request, getPublishedProfile, listPublishedProfiles, recordProfileView });
+  async function getReferralBadges(username) {
+    return boundedOperation(getPublicClient(), async (assertActive) => {
+      const result = await getPublicClient().rpc("builder_referral_public_badges", { profile_username: normalizeUsername(username) });
+      assertActive();
+      const badges = throwIfError(result);
+      if (!Array.isArray(badges)) throw error(503, "Сервер вернул неверные данные значков.", "invalid_response");
+      return badges;
+    });
+  }
+
+  window.IwtxzBackend = Object.freeze({ isConfigured, request, getPublishedProfile, listPublishedProfiles, recordProfileView, getReferralBadges });
 })();

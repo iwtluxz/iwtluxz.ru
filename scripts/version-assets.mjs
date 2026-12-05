@@ -10,6 +10,7 @@ shared.push('site-chrome.js','site-chrome.css','site-audio-config.js');
 shared.push('auth-ui.js','auth-ui.css','builder-discord-dialog.js','builder-discord-dialog.css','image-compression.js');
 shared.push('discord-badges.js','builder-discord-badges.js','builder-discord-badges.css');
 shared.push('profile-badge-overflow.js','profile-badge-overflow.css','login-gallery.js','login-gallery.css');
+shared.push('referral-auth.js','referral-init.js','profile-referral-display.js','referral-system.css');
 const profileMedia = ["img/mainavatar.gif", "img/mysoundicon.png", "sound/sound.mp3"];
 const hashes = new Map();
 for (const asset of [...shared, ...profileMedia]) {

@@ -1,85 +1,41 @@
 (() => {
-  'use strict';
-
-  // Отображение значков Diamond на профиле
-  document.addEventListener('DOMContentLoaded', initReferralBadgesDisplay);
-  if (document.readyState !== 'loading') initReferralBadgesDisplay();
-
-  async function initReferralBadgesDisplay() {
-    // Ожидаем пока profile data будет загружена
-    await waitForProfileData();
-    
-    const profileBadges = document.getElementById('profileBadges');
-    if (!profileBadges || !window.IwtxzReferralSystem) return;
-
-    try {
-      // Получаем юзернейм из URL
-      const username = getProfileUsername();
-      if (!username) return;
-
-      // Загружаем значки пользователя
-      const badges = await loadUserBadges(username);
-      
-      if (badges && badges.length > 0) {
-        // Добавляем значки на страницу
-        badges.forEach(badge => {
-          const badgeElement = window.IwtxzReferralSystem.createBadgeElement(badge);
-          profileBadges.appendChild(badgeElement);
-        });
-        
-        profileBadges.hidden = false;
+  "use strict";
+  let version = 0;
+  const container = document.createElement("div");
+  container.className = "referral-diamonds";
+  container.setAttribute("aria-label", "Значки Diamond");
+  document.body.append(container);
+  function show(badges) {
+    container.replaceChildren();
+    for (const badge of badges) {
+      if (!badge || !/^#[a-f0-9]{6}$/.test(badge.color) || !Number.isInteger(badge.x) || badge.x < 0 || badge.x > 100 || !Number.isInteger(badge.y) || badge.y < 0 || badge.y > 100) continue;
+      const icon = document.createElement("span");
+      icon.className = "referral-diamond";
+      icon.title = "Diamond";
+      icon.setAttribute("aria-label", "Diamond");
+      icon.style.color = badge.color;
+      icon.style.left = `clamp(15px, ${badge.x}%, calc(100% - 15px))`;
+      icon.style.top = `clamp(15px, ${badge.y}%, calc(100% - 15px))`;
+      icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9 7 4h10l4 5-9 11L3 9Zm0 0h18M7 4l5 16L17 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+      container.append(icon);
+    }
+  }
+  window.IwtxzReferralDisplay = Object.freeze({
+    preview(badges) {
+      version += 1;
+      show(Array.isArray(badges) ? badges.filter(badge => badge?.visible === true) : []);
+    },
+    async render(username) {
+      const request = ++version;
+      container.replaceChildren();
+      if (!username || !window.IwtxzBackend?.isConfigured()) return;
+      try {
+        const badges = await window.IwtxzBackend.getReferralBadges(username);
+        if (request !== version) return;
+        show(badges);
+      } catch (error) {
+        if (request === version) console.error("Не удалось загрузить значки Diamond:", error);
       }
-
-    } catch (error) {
-      console.error('Ошибка загрузки значков рефералов:', error);
     }
-  }
-
-  function getProfileUsername() {
-    // Пытаемся получить юзернейм из URL
-    const path = window.location.pathname;
-    const match = path.match(/^\/([a-zA-Z0-9_-]+)\/?$/);
-    if (match) return match[1];
-    
-    // Или из localStorage если это предпросмотр
-    try {
-      const draft = JSON.parse(localStorage.getItem('iwtxz:profile:draft') || '{}');
-      return draft.username || null;
-    } catch {
-      return null;
-    }
-  }
-
-  async function loadUserBadges(username) {
-    try {
-      const response = await fetch(`/api/builder/referral/user-badges?username=${encodeURIComponent(username)}`, {
-        method: 'GET',
-        headers: { 'Accept': 'application/json' }
-      });
-      
-      if (!response.ok) return [];
-      const data = await response.json();
-      return data?.badges || [];
-    } catch (error) {
-      console.error('Ошибка загрузки значков пользователя:', error);
-      return [];
-    }
-  }
-
-  async function waitForProfileData() {
-    // Ждём пока window.profile будет доступен
-    return new Promise(resolve => {
-      const checkProfile = () => {
-        if (window.profile || document.querySelector('[data-profile-loaded]')) {
-          resolve();
-        } else {
-          requestAnimationFrame(checkProfile);
-        }
-      };
-      checkProfile();
-      // Максимум 10 секунд ожидания
-      setTimeout(resolve, 10000);
-    });
-  }
-
+  });
 })();

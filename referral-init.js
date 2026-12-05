@@ -1,158 +1,131 @@
 (() => {
-  'use strict';
-
-  // Инициализация реферальной системы на странице редактора
-  document.addEventListener('DOMContentLoaded', initReferralSystem);
-  if (document.readyState !== 'loading') initReferralSystem();
-
-  async function initReferralSystem() {
-    // Проверяем наличие необходимых элементов
-    const referralContent = document.getElementById('referralContent');
-    if (!referralContent || !window.IwtxzReferralSystem) return;
-
-    try {
-      // Проверяем авторизацию пользователя
-      const response = await fetch('/api/builder/auth/account', {
-        method: 'GET',
-        credentials: 'include',
-        headers: { 'Accept': 'application/json' }
-      });
-
-      if (!response.ok) return;
-      
-      const account = await response.json();
-      if (!account?.user?.username) return;
-
-      // Создаём реферальную панель
-      const panel = window.IwtxzReferralSystem.createPanel();
-      referralContent.innerHTML = '';
-      referralContent.appendChild(panel);
-
-      // Настраиваем обработчики событий для значка
-      const ctx = {
-        badgeSettings: {},
-        onSaveBadge: saveBadgeSettings,
-        onLoadReferralLink: loadReferralLink,
-        onCreateReferralLink: createNewReferralLink,
-        onLoadInvites: loadInvites,
-        onLoadBadges: loadBadges
-      };
-
-      window.IwtxzReferralSystem.setupEventListeners(panel, ctx);
-      window.IwtxzReferralSystem.setupReferralLinkManagement(panel, ctx);
-
-    } catch (error) {
-      console.error('Ошибка инициализации реферальной системы:', error);
-    }
+  "use strict";
+  const content = document.getElementById("referralContent");
+  if (!content) return;
+  let generation = 0;
+  let badges = [];
+  function updatePreview() {
+    document.getElementById("previewFrame")?.contentWindow?.postMessage({ type: "iwtxz-referral-preview", badges }, location.origin);
   }
+  const element = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+  const api = (path, options) => window.IwtxzBackend.request(`/api/builder/referral/${path}`, options);
+  const notify = (node, text, failed = false) => {
+    node.textContent = text;
+    node.classList.toggle("error", failed);
+  };
 
-  async function loadReferralLink() {
-    try {
-      const response = await fetch('/api/builder/referral/link', {
-        method: 'GET',
-        credentials: 'include',
-        headers: { 'Accept': 'application/json' }
-      });
-      
-      if (!response.ok) return null;
-      const data = await response.json();
-      return data?.referral_link || null;
-    } catch (error) {
-      console.error('Ошибка загрузки реферальной ссылки:', error);
-      return null;
-    }
-  }
-
-  async function createNewReferralLink() {
-    try {
-      const response = await fetch('/api/builder/referral/link', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' }
-      });
-      
-      if (!response.ok) return null;
-      const data = await response.json();
-      return data?.referral_link || null;
-    } catch (error) {
-      console.error('Ошибка создания новой реферальной ссылки:', error);
-      return null;
-    }
-  }
-
-  async function loadInvites() {
-    try {
-      const response = await fetch('/api/builder/referral/invites', {
-        method: 'GET',
-        credentials: 'include',
-        headers: { 'Accept': 'application/json' }
-      });
-      
-      if (!response.ok) return [];
-      const data = await response.json();
-      return data?.invites || [];
-    } catch (error) {
-      console.error('Ошибка загрузки приглашённых:', error);
-      return [];
-    }
-  }
-
-  async function loadBadges() {
-    try {
-      const response = await fetch('/api/builder/referral/badges', {
-        method: 'GET',
-        credentials: 'include',
-        headers: { 'Accept': 'application/json' }
-      });
-      
-      if (!response.ok) return [];
-      const data = await response.json();
-      return data?.badges || [];
-    } catch (error) {
-      console.error('Ошибка загрузки значков:', error);
-      return [];
-    }
-  }
-
-  async function saveBadgeSettings(badgeData) {
-    try {
-      const response = await fetch('/api/builder/referral/badge-settings', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 
-          'Accept': 'application/json',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(badgeData)
-      });
-      
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Ошибка сохранения');
+  function badgeCard(badge) {
+    const card = element("div", "", "referral-diamond-card");
+    const heading = element("h4", `Diamond · ${badge.username}`);
+    const preview = element("span", "◆", "referral-diamond-preview");
+    const colorLabel = element("label", "Цвет свечения", "field");
+    const color = document.createElement("input");
+    color.type = "color";
+    color.value = badge.color;
+    colorLabel.append(color);
+    const visibleLabel = element("label", "", "checkbox-field");
+    const visible = document.createElement("input");
+    visible.type = "checkbox";
+    visible.checked = badge.visible;
+    visibleLabel.append(visible, element("span", "Показывать на странице"));
+    const positionHint = element("p", "Расположи значок в любом месте страницы: 0% — начало экрана, 100% — конец.", "hint");
+    const position = element("div", "", "form-grid");
+    const inputs = ["x", "y"].map((axis) => {
+      const label = element("label", axis === "x" ? "Положение слева, %" : "Положение сверху, %", "field");
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = "0";
+      input.max = "100";
+      input.step = "1";
+      input.value = String(badge[axis]);
+      label.append(input);
+      position.append(label);
+      return input;
+    });
+    preview.style.color = color.value;
+    color.addEventListener("input", () => { preview.style.color = color.value; });
+    const save = element("button", "Сохранить значок", "button small");
+    save.type = "button";
+    const status = element("p", "", "status");
+    status.setAttribute("role", "status");
+    save.addEventListener("click", async () => {
+      const [x, y] = inputs.map(input => Number(input.value));
+      if (inputs.some(input => !input.value || !input.checkValidity())) {
+        notify(status, "Укажи положение от 0 до 100.", true);
+        return;
       }
-      
-      // Показываем уведомление об успехе
-      const toast = document.getElementById('toast');
-      if (toast) {
-        toast.textContent = '✓ Настройки значка сохранены';
-        toast.classList.remove('hidden');
-        setTimeout(() => toast.classList.add('hidden'), 3000);
-      }
-      
-      return true;
-    } catch (error) {
-      console.error('Ошибка сохранения настроек значка:', error);
-      
-      // Показываем уведомление об ошибке
-      const toast = document.getElementById('toast');
-      if (toast) {
-        toast.textContent = '✗ ' + error.message;
-        toast.classList.remove('hidden');
-        setTimeout(() => toast.classList.add('hidden'), 3000);
-      }
-      
-      return false;
-    }
+      save.disabled = true;
+      notify(status, "Сохраняем…");
+      try {
+        await api("badge", { method: "POST", body: JSON.stringify({ id: badge.id, color: color.value.toLowerCase(), visible: visible.checked, x, y }) });
+        Object.assign(badge, { color: color.value.toLowerCase(), visible: visible.checked, x, y });
+        updatePreview();
+        notify(status, "Значок сохранён.");
+      } catch (error) {
+        notify(status, error.message || "Не удалось сохранить значок.", true);
+      } finally { save.disabled = false; }
+    });
+    card.append(heading, preview, colorLabel, visibleLabel, positionHint, position, save, status);
+    return card;
   }
 
+  function render(data) {
+    if (!/^[a-f0-9]{32}$/.test(data?.code) || !Array.isArray(data.invites) || !Array.isArray(data.badges)) throw new Error("Сервер вернул неверные данные приглашений.");
+    badges = data.badges;
+    updatePreview();
+    content.replaceChildren();
+    const title = element("h3", "Твоя ссылка");
+    const hint = element("p", "Поделись ссылкой. Ты получишь Diamond, когда приглашённый опубликует страницу с аватаром и описанием.", "hint");
+    const link = document.createElement("input");
+    link.type = "text";
+    link.readOnly = true;
+    link.value = `${location.origin}/?ref=${data.code}`;
+    link.setAttribute("aria-label", "Реферальная ссылка");
+    const copy = element("button", "Скопировать ссылку", "button small");
+    copy.type = "button";
+    const status = element("p", "", "status");
+    status.setAttribute("role", "status");
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(link.value);
+        notify(status, "Ссылка скопирована.");
+      } catch {
+        link.select();
+        notify(status, "Не удалось скопировать автоматически. Скопируй выделенную ссылку.", true);
+      }
+    });
+    const invitesTitle = element("h3", "Приглашённые");
+    const list = element("ul", "", "referral-invite-list");
+    for (const invite of data.invites) list.append(element("li", `@${invite.username} · ${invite.awarded ? "профиль заполнен" : "ожидаем заполнения профиля"}`));
+    if (!data.invites.length) list.append(element("li", "Пока нет приглашённых."));
+    const badgesTitle = element("h3", "Твои значки Diamond");
+    content.append(title, hint, link, copy, status, invitesTitle, list, badgesTitle);
+    if (!data.badges.length) content.append(element("p", "Значков пока нет.", "hint"));
+    for (const badge of data.badges) content.append(badgeCard(badge));
+  }
+
+  window.IwtxzReferralPanel = Object.freeze({
+    async open() {
+      const request = ++generation;
+      content.replaceChildren(element("p", "Загружаем реферальную систему…", "status"));
+      try {
+        const data = await api("dashboard");
+        if (request === generation) render(data);
+      } catch (error) {
+        if (request !== generation) return;
+        const status = element("p", error.message || "Не удалось загрузить реферальную систему.", "status error");
+        status.setAttribute("role", "alert");
+        const retry = element("button", "Попробовать ещё раз", "button small");
+        retry.type = "button";
+        retry.addEventListener("click", () => { void window.IwtxzReferralPanel.open(); });
+        content.replaceChildren(status, retry);
+      }
+    },
+    reset() { generation += 1; badges = []; updatePreview(); content.replaceChildren(); }
+  });
 })();

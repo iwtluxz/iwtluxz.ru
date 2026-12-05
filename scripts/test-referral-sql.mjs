@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+
+const setup = await readFile(new URL("../supabase/setup.sql", import.meta.url), "utf8");
+const oauth = await readFile(new URL("../supabase/migrations/20261108_account_email_and_oauth.sql", import.meta.url), "utf8");
+const referral = await readFile(new URL("../supabase/migrations/20261205_referral_diamonds.sql", import.meta.url), "utf8");
+const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+test("referrals are awarded once only after the invited profile is complete", async () => {
+  const db = new PGlite();
+  const addUser = (n, name, metadata = {}, provider = "email") => db.query(
+    "insert into auth.users(id,email,raw_user_meta_data,raw_app_meta_data) values($1,$2,$3::jsonb,$4::jsonb)",
+    [id(n), provider === "email" ? `${name}@accounts.iwtxz.ru` : `${name}@example.test`, JSON.stringify({ username: name, ...metadata }), JSON.stringify({ provider })]
+  );
+  async function as(role, n, action) {
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [n ? id(n) : ""]);
+    await db.exec(`set role ${role}`);
+    try { return await action(); } finally { await db.exec("reset role"); }
+  }
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role;
+      create schema auth; create schema storage;
+      create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz default now(), raw_user_meta_data jsonb default '{}', raw_app_meta_data jsonb default '{}');
+      create table auth.identities(id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id) on delete cascade, provider text not null, provider_id text not null, identity_data jsonb default '{}', unique(provider,provider_id));
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      grant usage on schema auth to anon, authenticated;
+      create table storage.buckets(id text primary key, name text, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+      create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+      create function storage.foldername(value text) returns text[] language sql immutable as $$ select (string_to_array(value,'/'))[1:greatest(array_length(string_to_array(value,'/'),1)-1,0)] $$;
+    `);
+    await db.exec(setup);
+    await db.exec(oauth);
+    await db.exec(referral);
+    await db.exec(referral);
+    await addUser(1, "alice");
+    const dashboard = () => db.query("select public.builder_referral_dashboard() as value");
+    const code = await as("authenticated", 1, async () => (await dashboard()).rows[0].value.code);
+    await addUser(2, "bob", { referral_code: code });
+    await addUser(3, "charlie", { referral_code: code });
+    await addUser(4, "oauthuser", {}, "google");
+    await db.query("insert into auth.identities(user_id,provider,provider_id) values($1,'google','google-4')", [id(4)]);
+    await as("authenticated", 4, () => db.query("select public.builder_complete_oauth_referral($1,$2)", ["oauthuser", code]));
+    let result = await as("authenticated", 1, async () => (await dashboard()).rows[0].value);
+    assert.equal(result.invites.length, 3);
+    assert.equal(result.badges.length, 0);
+    const publish = settings => db.query("insert into public.profile_published(username,user_id,settings) values('bob',$1,$2::jsonb) on conflict(username) do update set settings=excluded.settings", [id(2), JSON.stringify(settings)]);
+    await publish({ avatar: "img/mainavatar.gif", description: "Hello" });
+    await publish({ avatar: "https://example.test/avatar.png", description: "" });
+    assert.equal((await as("authenticated", 1, async () => (await dashboard()).rows[0].value)).badges.length, 0);
+    await publish({ avatar: "https://example.test/avatar.png", description: "Hello" });
+    await publish({ avatar: "https://example.test/avatar.png", description: "Updated" });
+    result = await as("authenticated", 1, async () => (await dashboard()).rows[0].value);
+    assert.equal(result.badges.length, 1);
+    const badge = result.badges[0].id;
+    await assert.rejects(as("authenticated", 3, () => db.query("select public.builder_referral_save_badge($1,$2,true,25,75)", [badge, "#aabbcc"])));
+    await as("authenticated", 1, () => db.query("select public.builder_referral_save_badge($1,$2,true,25,75)", [badge, "#aabbcc"]));
+    await db.query("insert into public.profile_published(username,user_id,settings) values('alice',$1,'{}')", [id(1)]);
+    const visible = await as("anon", null, async () => (await db.query("select public.builder_referral_public_badges('alice') as value")).rows[0].value);
+    assert.deepEqual(visible, [{ color: "#aabbcc", x: 25, y: 75 }]);
+    await assert.rejects(as("anon", null, () => dashboard()));
+    await db.query("delete from auth.users where id=$1", [id(2)]);
+    assert.equal((await as("authenticated", 1, async () => (await dashboard()).rows[0].value)).badges.length, 1);
+  } finally { await db.close(); }
+});

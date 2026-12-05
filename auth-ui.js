@@ -238,9 +238,6 @@
       void run(async () => {
         notice(status, 'Создаём страницу…');
         const params = { username: $('#oauthUsername').value.trim().toLowerCase() };
-        // Обработка реферального кода
-        const refCode = new URL(window.location).searchParams.get('ref');
-        if (refCode) params.referralCode = refCode;
         await authenticated(await post('complete', params));
       }, status);
     });
