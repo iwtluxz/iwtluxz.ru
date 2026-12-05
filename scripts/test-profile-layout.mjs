@@ -8,12 +8,12 @@ function nodeFixture(box={left:100,top:100,width:200,height:50}){
   const node={style:{getPropertyValue:key=>values.get(key)||'',setProperty:(key,value)=>values.set(key,value)},getAttribute:key=>attributes.get(key)??null,setAttribute:(key,value)=>attributes.set(key,value),removeAttribute:key=>attributes.delete(key),dataset:{},classList:{add(...names){names.forEach(name=>classes.add(name));},toggle(name,on){on?classes.add(name):classes.delete(name);},contains:name=>classes.has(name),remove(...names){names.forEach(name=>classes.delete(name));}},parentElement:null,focus(){},setPointerCapture(){},releasePointerCapture(){},closest(){return node;},remove(){node.removed=true;},getBoundingClientRect(){const offsets=String(values.get('translate')||'').match(/-?[\d.]+/g)||[];const x=Number(offsets[0])||0,y=Number(offsets[1])||0;return {...box,left:box.left+x,top:box.top+y,right:box.left+x+box.width,bottom:box.top+y+box.height};}};
   return {node,values,box,classes};
 }
-function fixture(preview=true,nameNode=null,viewNode=null,diamonds=[]){
+function fixture(preview=true,nameNode=null,viewNode=null,diamonds=[],avatarNode=null){
   const listeners=new Map(),messages=[],classes=new Set(),frames=new Map(),timers=new Map(),created=[];let sequence=0,resizeCallback,motionCallback;
   const body={classList:{add(...names){names.forEach(name=>classes.add(name));},toggle(name,on){on?classes.add(name):classes.delete(name);},contains:name=>classes.has(name),remove(...names){names.forEach(name=>classes.delete(name));}},append(...nodes){created.push(...nodes);}};
   const window={parent:preview?{postMessage:(data,origin)=>messages.push({...data,origin})}:null};if(!preview)window.parent=window;
   const addEventListener=(name,fn)=>{listeners.set(name,[...(listeners.get(name)||[]),fn]);};
-  const document={title:'Original | iwtxz',body,hidden:false,addEventListener,querySelector:selector=>selector.includes('#profileName')?nameNode:selector==='.iwtxz-profile-views'?viewNode:null,querySelectorAll:selector=>selector==='.referral-diamond[data-referral-x][data-referral-y]'?diamonds:[],createElement:()=>nodeFixture().node};
+  const document={title:'Original | iwtxz',body,hidden:false,addEventListener,querySelector:selector=>selector.includes('.profile-avatar-frame')?avatarNode:selector.includes('#profileName')?nameNode:selector==='.iwtxz-profile-views'?viewNode:null,querySelectorAll:selector=>selector==='.referral-diamond[data-referral-x][data-referral-y]'?diamonds:[],createElement:()=>nodeFixture().node};
   const motion={matches:false,addEventListener:(name,callback)=>{motionCallback=callback;}};
   const context=vm.createContext({window,document,location:{search:preview?'?preview=1':'',origin:'https://iwtxz.su'},innerWidth:800,innerHeight:600,getComputedStyle:()=>({zoom:'1'}),URLSearchParams,AbortController,MutationObserver:class{observe(){}disconnect(){}},ResizeObserver:class{constructor(callback){resizeCallback=callback;}observe(){}unobserve(){}disconnect(){}},matchMedia:()=>motion,addEventListener,requestAnimationFrame:callback=>{frames.set(++sequence,callback);return sequence;},cancelAnimationFrame:id=>frames.delete(id),setTimeout:callback=>{timers.set(++sequence,callback);return sequence;},clearTimeout:id=>timers.delete(id)});
   vm.runInContext(source,context);
@@ -110,6 +110,24 @@ test('colliding blocks are separated without changing saved positions and restor
   layout.dispose();
 });
 
+test('collision avoidance preserves horizontal placement across screen sizes',()=>{
+  const name=nodeFixture({left:280,top:170,width:240,height:260}),views=nodeFixture({left:380,top:280,width:40,height:40});
+  const page=fixture(false,name.node,views.node),layout=page.api.create();
+  const positions={name:{x:0,y:0},views:{x:0,y:0}};
+  layout.apply({layoutVersion:2,objectPositions:positions});
+  for(const [width,height] of [[800,600],[320,480],[1280,800]]){
+    page.resize(width,height);page.flush();page.flush();
+    const a=name.node.getBoundingClientRect(),b=views.node.getBoundingClientRect();
+    assert.ok(Math.abs(a.left+a.width/2-width/2)<.01);
+    assert.ok(Math.abs(b.left+b.width/2-width/2)<.01);
+    assert.ok(a.bottom<=b.top,'same-position blocks keep their order across screen sizes');
+  }
+  layout.apply({layoutVersion:2,objectPositions:{name:{x:-15,y:0},views:{x:-15,y:0}}});page.flush();
+  assert.ok(Math.abs(name.node.getBoundingClientRect().left+120-400)<.01);
+  assert.ok(Math.abs(views.node.getBoundingClientRect().left+20-400)<.01);
+  layout.dispose();
+});
+
 test('collision adjustment stays stable when a dragged block is released',()=>{
   const name=nodeFixture({left:310,top:270,width:180,height:60}),views=nodeFixture({left:310,top:270,width:180,height:60});
   const page=fixture(true,name.node,views.node),layout=page.api.create();
@@ -147,15 +165,29 @@ test('overflow allows scrolling and dragging with document-relative coordinates'
   layout.dispose();
 });
 
-test('a public Diamond without an editor ID is included in collision avoidance',()=>{
-  const name=nodeFixture({left:310,top:270,width:180,height:60}),diamond=nodeFixture({left:385,top:285,width:30,height:30});
+test('a centered public Diamond stays centered when it collides with a larger block',()=>{
+  const name=nodeFixture({left:280,top:170,width:240,height:260}),diamond=nodeFixture({left:385,top:285,width:30,height:30});
   Object.assign(diamond.node.dataset,{referralX:'50',referralY:'50'});
   const page=fixture(false,name.node,null,[diamond.node]),layout=page.api.create();
   layout.apply({layoutVersion:2,objectPositions:{name:{x:0,y:0}}});page.flush();
   const a=name.node.getBoundingClientRect(),b=diamond.node.getBoundingClientRect();
   assert.ok(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top);
+  assert.equal(b.left+b.width/2,400);
   assert.equal(diamond.node.dataset.layoutBlock,undefined);
   assert.equal(page.messages.length,0);
+  layout.dispose();
+});
+
+test('Diamond avoids the avatar developer tooltip even when it is hidden',()=>{
+  const avatar=nodeFixture({left:370,top:270,width:60,height:60}),diamond=nodeFixture({left:385,top:225,width:30,height:30});
+  const tooltip={getBoundingClientRect(){const r=avatar.node.getBoundingClientRect();return {left:r.left-20,right:r.right+20,top:r.top-35,bottom:r.top-5,width:100,height:30};}};
+  avatar.node.querySelector=selector=>selector==='.avatar-badge'?tooltip:null;
+  Object.assign(diamond.node.dataset,{referralX:'50',referralY:'40'});
+  const page=fixture(false,null,null,[diamond.node],avatar.node),layout=page.api.create();
+  layout.apply({layoutVersion:2,objectPositions:{avatar:{x:0,y:0}}});page.flush();
+  const badge=diamond.node.getBoundingClientRect(),hint=tooltip.getBoundingClientRect();
+  assert.equal(badge.left+badge.width/2,400);
+  assert.ok(badge.bottom<hint.top,'the tooltip remains clear above the avatar');
   layout.dispose();
 });
 

@@ -27,28 +27,37 @@
   function normalizeGrid(value={}){
     return {visible:value.visible===true,snap:value.snap!==false,centerLines:value.centerLines!==false,step:Math.round(clamp(value.step,8,80,24)),opacity:clamp(value.opacity,0,100,15),color:/^#[0-9a-f]{6}$/i.test(value.color||'')?value.color:'#ffffff'};
   }
-  function resolveOverlaps(blocks,width,height,allowOverflow){
+  function resolveOverlaps(blocks,height,allowOverflow){
     const gap=10,placed=[],result=new Map();
-    const overlaps=(a,b)=>a.left<b.right+gap&&a.right>b.left-gap&&a.top<b.bottom+gap&&a.bottom>b.top-gap;
+    const bounds=(block,rect,other)=>{
+      if(block.key!=='avatar'||!block.badgeRect||!other.key.startsWith('diamond:'))return rect;
+      const badge=block.badgeRect,dx=rect.left-block.rect.left,dy=rect.top-block.rect.top;
+      return {left:Math.min(rect.left,badge.left+dx),top:Math.min(rect.top,badge.top+dy),right:Math.max(rect.right,badge.right+dx),bottom:Math.max(rect.bottom,badge.bottom+dy)};
+    };
     for(const block of blocks){
-      const {key,rect}=block,w=rect.width,h=rect.height;
-      const maxLeft=Math.max(gap,width-gap-w),left=Math.max(gap,Math.min(maxLeft,rect.left));
-      const top=Math.max(gap,rect.top),xs=[left,gap,maxLeft],ys=[top,gap];
-      for(const other of placed){xs.push(other.left-w-gap,other.right+gap);ys.push(other.top-h-gap,other.bottom+gap);}
+      const {key,rect}=block,w=rect.width,h=rect.height,left=rect.left;
+      const top=Math.max(gap,rect.top),ys=[top,gap];
+      for(const other of placed){
+        const own=bounds(block,{left,top,right:left+w,bottom:top+h},other.block);
+        const occupied=bounds(other.block,other.rect,block);
+        ys.push(occupied.top-gap-(own.bottom-top),occupied.bottom+gap-(own.top-top));
+      }
       let best=null,bestCost=Infinity;
-      for(const x of xs)for(const y of ys){
-        if(x<gap||x>maxLeft||y<gap)continue;
-        const candidate={left:x,top:y,right:x+w,bottom:y+h};
-        if(placed.some(other=>overlaps(candidate,other)))continue;
-        if(placed.some(other=>other.order<block.order&&candidate.left<other.right+gap&&candidate.right>other.left-gap&&candidate.top<other.bottom+gap))continue;
+      for(const y of ys){
+        if(y<gap)continue;
+        const candidate={left,top:y,right:left+w,bottom:y+h};
+        if(placed.some(other=>{
+          const own=bounds(block,candidate,other.block),occupied=bounds(other.block,other.rect,block);
+          return own.left<occupied.right+gap&&own.right>occupied.left-gap&&own.top<occupied.bottom+gap;
+        }))continue;
         const overflow=Math.max(0,candidate.bottom-(height-gap));
-        const cost=(allowOverflow?0:overflow*overflow*1000000)+(x-left)**2+(y-top)**2;
+        const cost=(allowOverflow?0:overflow*overflow*1000000)+(y-top)**2;
         if(cost<bestCost){best=candidate;bestCost=cost;}
       }
       if(!best)throw new Error('Не удалось разместить блок профиля.');
-      best.order=block.order;placed.push(best);result.set(key,best);
+      placed.push({block,rect:best});result.set(key,best);
     }
-    return {positions:result,bottom:Math.max(0,...placed.map(rect=>rect.bottom))};
+    return {positions:result,bottom:Math.max(0,...placed.map(item=>item.rect.bottom))};
   }
   function create(){
     const signal=new AbortController(),reduced=matchMedia('not all');
@@ -131,12 +140,17 @@
         if(style.display==='none'||style.visibility==='hidden')continue;
         const point=key.startsWith('diamond:')?badgePositions.get(key):positions[key];
         const order=modelVersion>=2&&point?(.5+point.y/80)*(overflow?layoutHeight:innerHeight):rect.top+scroll+rect.height/2;
-        blocks.push({key,node,order,rect:{left:rect.left,top:rect.top+scroll,width:rect.width,height:rect.height}});
+        const badge=key==='avatar'?node.querySelector?.('.avatar-badge'):null;
+        const badgeBox=badge?.getBoundingClientRect();
+        // The tooltip rises when shown, so reserve that space even while it is hidden.
+        const badgeRect=badgeBox?.width&&badgeBox.height?{left:badgeBox.left,top:badgeBox.top+scroll-8,right:badgeBox.right,bottom:badgeBox.bottom+scroll}:null;
+        blocks.push({key,node,order,badgeRect,rect:{left:rect.left,top:rect.top+scroll,width:rect.width,height:rect.height}});
       }
-      blocks.sort((a,b)=>a.order-b.order||a.rect.left-b.rect.left);
+      const rank=key=>key.startsWith('diamond:')?keys.length+1:key==='volume'?keys.length:keys.indexOf(key);
+      blocks.sort((a,b)=>a.order-b.order||rank(a.key)-rank(b.key));
       const requiredHeight=Math.max(innerHeight,Math.ceil(blocks.reduce((sum,block)=>sum+block.rect.height+10,10)));
       if(overflow&&layoutHeight!==requiredHeight){layoutHeight=requiredHeight;scheduleRender();return;}
-      const resolved=resolveOverlaps(blocks,innerWidth,overflow?layoutHeight:innerHeight,overflow);
+      const resolved=resolveOverlaps(blocks,overflow?layoutHeight:innerHeight,overflow);
       if(!overflow&&resolved.bottom>innerHeight-8){
         overflow=true;layoutHeight=requiredHeight;document.body.classList.add('iwtxz-layout-overflow');
         scheduleRender();return;
