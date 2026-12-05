@@ -13,12 +13,18 @@
       icon.className = "referral-diamond";
       icon.title = "Diamond";
       icon.setAttribute("aria-label", "Diamond");
+      if (typeof badge.id === "string" && /^[a-f0-9-]{36}$/.test(badge.id)) {
+        icon.dataset.referralId = badge.id;
+        icon.dataset.referralX = badge.x;
+        icon.dataset.referralY = badge.y;
+      }
       icon.style.color = badge.color;
       icon.style.left = `clamp(15px, ${badge.x}%, calc(100% - 15px))`;
       icon.style.top = `clamp(15px, ${badge.y}%, calc(100% - 15px))`;
       icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9 7 4h10l4 5-9 11L3 9Zm0 0h18M7 4l5 16L17 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
       container.append(icon);
     }
+    window.dispatchEvent(new Event("iwtxz-referral-badges-ready"));
   }
   window.IwtxzReferralDisplay = Object.freeze({
     preview(badges) {

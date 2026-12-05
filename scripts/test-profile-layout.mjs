@@ -8,14 +8,14 @@ function nodeFixture(box={left:100,top:100,width:200,height:50}){
   const node={style:{getPropertyValue:key=>values.get(key)||'',setProperty:(key,value)=>values.set(key,value)},getAttribute:key=>attributes.get(key)??null,setAttribute:(key,value)=>attributes.set(key,value),removeAttribute:key=>attributes.delete(key),dataset:{},classList:{add(...names){names.forEach(name=>classes.add(name));},toggle(name,on){on?classes.add(name):classes.delete(name);},remove(...names){names.forEach(name=>classes.delete(name));}},parentElement:null,focus(){},setPointerCapture(){},releasePointerCapture(){},closest(){return node;},remove(){node.removed=true;},getBoundingClientRect(){const offsets=String(values.get('translate')||'').match(/-?[\d.]+/g)||[];const x=Number(offsets[0])||0,y=Number(offsets[1])||0;return {...box,left:box.left+x,top:box.top+y,right:box.left+x+box.width,bottom:box.top+y+box.height};}};
   return {node,values,box,classes};
 }
-function fixture(preview=true,nameNode=null,viewNode=null){
+function fixture(preview=true,nameNode=null,viewNode=null,diamonds=[]){
   const listeners=new Map(),messages=[],classes=new Set(),frames=new Map(),timers=new Map(),created=[];let sequence=0,resizeCallback,motionCallback;
   const body={classList:{toggle(name,on){on?classes.add(name):classes.delete(name);},contains:name=>classes.has(name),remove(...names){names.forEach(name=>classes.delete(name));}},append(...nodes){created.push(...nodes);}};
   const window={parent:preview?{postMessage:(data,origin)=>messages.push({...data,origin})}:null};if(!preview)window.parent=window;
   const addEventListener=(name,fn)=>{listeners.set(name,[...(listeners.get(name)||[]),fn]);};
-  const document={title:'Original | iwtxz',body,hidden:false,addEventListener,querySelector:selector=>selector.includes('#profileName')?nameNode:selector==='.iwtxz-profile-views'?viewNode:null,querySelectorAll:()=>[],createElement:()=>nodeFixture().node};
+  const document={title:'Original | iwtxz',body,hidden:false,addEventListener,querySelector:selector=>selector.includes('#profileName')?nameNode:selector==='.iwtxz-profile-views'?viewNode:null,querySelectorAll:selector=>selector==='.referral-diamond[data-referral-id]'?diamonds:[],createElement:()=>nodeFixture().node};
   const motion={matches:false,addEventListener:(name,callback)=>{motionCallback=callback;}};
-  const context=vm.createContext({window,document,location:{search:preview?'?preview=1':'',origin:'https://iwtxz.su'},innerWidth:800,innerHeight:600,getComputedStyle:()=>({zoom:'1'}),URLSearchParams,AbortController,MutationObserver:class{observe(){}disconnect(){}},ResizeObserver:class{constructor(callback){resizeCallback=callback;}observe(){}disconnect(){}},matchMedia:()=>motion,addEventListener,requestAnimationFrame:callback=>{frames.set(++sequence,callback);return sequence;},cancelAnimationFrame:id=>frames.delete(id),setTimeout:callback=>{timers.set(++sequence,callback);return sequence;},clearTimeout:id=>timers.delete(id)});
+  const context=vm.createContext({window,document,location:{search:preview?'?preview=1':'',origin:'https://iwtxz.su'},innerWidth:800,innerHeight:600,getComputedStyle:()=>({zoom:'1'}),URLSearchParams,AbortController,MutationObserver:class{observe(){}disconnect(){}},ResizeObserver:class{constructor(callback){resizeCallback=callback;}observe(){}unobserve(){}disconnect(){}},matchMedia:()=>motion,addEventListener,requestAnimationFrame:callback=>{frames.set(++sequence,callback);return sequence;},cancelAnimationFrame:id=>frames.delete(id),setTimeout:callback=>{timers.set(++sequence,callback);return sequence;},clearTimeout:id=>timers.delete(id)});
   vm.runInContext(source,context);
   return {api:window.IwtxzProfileLayout,window,document,created,classes,messages,resize(width,height){context.innerWidth=width;context.innerHeight=height;resizeCallback?.();},flush(){const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn());},tick(){const [id,callback]=timers.entries().next().value||[];if(callback){timers.delete(id);callback();}},setReduced(value){motion.matches=value;motionCallback?.();},emit:(name,event)=>(listeners.get(name)||[]).forEach(fn=>fn(event))};
 }
@@ -94,4 +94,22 @@ test('a delayed editor echo cannot overwrite an in-progress pointer drag',()=>{
   layout.apply(site);page.flush();page.emit('pointerup',event);
   const changed=page.messages.findLast(message=>message.type==='iwtxz-layout-change');
   assert.equal(changed.positions.name.x,10);assert.equal(changed.positions.name.y,6.667);layout.dispose();
+});
+
+test('each Diamond is draggable in the block editor and saves its own position',()=>{
+  const first=nodeFixture({left:385,top:285,width:30,height:30}),second=nodeFixture({left:100,top:100,width:30,height:30});
+  const id='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002';
+  Object.assign(first.node.dataset,{referralId:id,referralX:'50',referralY:'50'});
+  Object.assign(second.node.dataset,{referralId:other,referralX:'14',referralY:'19'});
+  const page=fixture(true,null,null,[first.node,second.node]),layout=page.api.create();
+  layout.apply({owner:'alice',layoutVersion:2});page.flush();layout.setEditing(true);layout.setGrid({snap:false});
+  const event={target:first.node,pointerId:1,button:0,preventDefault(){},stopPropagation(){}};
+  page.emit('pointerdown',{...event,clientX:400,clientY:300});
+  assert.equal(page.messages.at(-1).label,'Diamond');
+  page.emit('pointermove',{...event,clientX:480,clientY:360});page.flush();page.emit('pointerup',event);
+  const moved=page.messages.findLast(message=>message.type==='iwtxz-referral-position');
+  assert.deepEqual({id:moved.id,x:moved.x,y:moved.y},{id,x:60,y:60});
+  assert.equal(page.messages.some(message=>message.type==='iwtxz-layout-change'),false);
+  assert.equal(second.node.dataset.layoutBlock,`diamond:${other}`);
+  layout.dispose();
 });

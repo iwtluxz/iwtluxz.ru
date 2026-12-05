@@ -174,6 +174,7 @@
     $('#layoutHint').textContent='Перетаскивай блоки мышью или пальцем. Нажми Esc, чтобы закончить.';
     if(layoutEditing&&!previewExpanded)expandPreview(true);
     previewFrame.contentWindow?.postMessage({type:'iwtxz-layout-edit',enabled:layoutEditing},location.origin);
+    if(layoutEditing&&window.IwtxzReferralPanel)void window.IwtxzReferralPanel.ensure().then(ok=>{if(!ok&&layoutEditing)$('#layoutHint').textContent='Не удалось загрузить значки Diamond. Открой вкладку «Реферальная система» и повтори попытку.';});
     sendGrid();
   }
   function setEditorMode(mode, remember = true) {
@@ -811,7 +812,7 @@
 
   $("#editorForm").addEventListener("submit", (event) => event.preventDefault());
   $('#layoutEdit').addEventListener('click',()=>{setLayoutEditing(!layoutEditing);if(layoutEditing)resizePreview({center:true});});
-  $('#layoutReset').addEventListener('click',()=>{if(!accountReady||busy)return;currentSite.objectPositions={};updatePreview();clearTimeout(previewTimer);sendPreview();toast('Позиции блоков сброшены');});
+  $('#layoutReset').addEventListener('click',async()=>{if(!accountReady||busy)return;currentSite.objectPositions={};updatePreview();clearTimeout(previewTimer);sendPreview();try{await window.IwtxzReferralPanel?.resetPositions();toast('Позиции блоков сброшены');}catch(error){toast(error.message||'Не удалось сбросить положение значков Diamond.');}});
   all("[data-social-remove]").forEach(button => button.addEventListener("click", () => {
     $("#" + button.dataset.socialRemove).value = "";
     button.closest("details").open = false;
@@ -902,13 +903,19 @@
     if (event.origin !== location.origin || event.source !== previewFrame.contentWindow) return;
     if(event.data?.type==='iwtxz-layout-edit-ended')setLayoutEditing(false);
     if(event.data?.type==='iwtxz-layout-change'&&layoutEditing&&accountReady&&!busy){currentSite.objectPositions=normalizePositions(event.data.positions);currentSite.layoutVersion=event.data.layoutVersion===2?2:1;updatePreview();}
+    if(event.data?.type==='iwtxz-referral-position'&&layoutEditing&&accountReady&&!busy){
+      void window.IwtxzReferralPanel?.move(event.data.id,event.data.x,event.data.y).catch(async error=>{
+        $('#layoutHint').textContent=error.message||'Не удалось сохранить положение Diamond.';
+        await window.IwtxzReferralPanel.open();
+      });
+    }
     if(event.data?.type==='iwtxz-title-preview'&&typeof event.data.title==='string')$('#previewTabTitle').textContent=event.data.title.slice(0,140);
     if(event.data?.type==='iwtxz-layout-selected'){
-      selectedLayoutBlock=positionKeys.includes(event.data.key)?event.data.key:'';
+      selectedLayoutBlock=positionKeys.includes(event.data.key)||/^diamond:[a-f0-9-]{36}$/.test(event.data.key||'')?event.data.key:'';
       $('#layoutSelection').textContent=selectedLayoutBlock?`Выбран блок: ${String(event.data.label||selectedLayoutBlock).slice(0,40)}`:'Выбери блок в режиме перемещения';
       ['layoutAlignHorizontal','layoutAlignVertical','layoutAlignBoth'].forEach(id=>$('#'+id).disabled=!selectedLayoutBlock||!layoutEditing);
     }
-    if (event.data?.type === "iwtxz-profile-ready") sendPreview();
+    if (event.data?.type === "iwtxz-profile-ready") { sendPreview(); window.IwtxzReferralPanel?.preview(); }
     if (event.data?.type === "iwtxz-font-status" && event.data.source === currentSite.customFont) {
       const labels = {
         loading: "Шрифт загружается в превью…", ready: "Свой шрифт загружен. Интерфейс кабинета остаётся в Minecraft.",
@@ -923,7 +930,7 @@
     }
     if(event.data?.type==='iwtxz-discord-decoration'&&event.data.userId===currentSite.discordUserId){discordDecoration=event.data.decoration;updateDiscordDecoration();}
   });
-  previewFrame.addEventListener("load", sendPreview);
+  previewFrame.addEventListener("load", () => { sendPreview(); window.IwtxzReferralPanel?.preview(); });
   window.addEventListener("iwtxz-auth-change", (event) => {
     if (event.detail?.event === "SIGNED_OUT" && currentUser) {
       resetSession();
