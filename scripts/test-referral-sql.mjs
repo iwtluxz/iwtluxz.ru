@@ -7,6 +7,7 @@ const setup = await readFile(new URL("../supabase/setup.sql", import.meta.url), 
 const oauth = await readFile(new URL("../supabase/migrations/20261108_account_email_and_oauth.sql", import.meta.url), "utf8");
 const referral = await readFile(new URL("../supabase/migrations/20261205_referral_diamonds.sql", import.meta.url), "utf8");
 const background = await readFile(new URL("../supabase/migrations/20261206_referral_badge_background.sql", import.meta.url), "utf8");
+const levels = await readFile(new URL("../supabase/migrations/20261207_referral_diamond_levels.sql", import.meta.url), "utf8");
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 test("referrals are awarded once only after the invited profile is complete", async () => {
@@ -71,8 +72,36 @@ test("referrals are awarded once only after the invited profile is complete", as
     const visible = await as("anon", null, async () => (await db.query("select public.builder_referral_public_badges('alice') as value")).rows[0].value);
     assert.deepEqual(visible, [{ color: "#aabbcc", x: 25, y: 75, background: true, inviteCount: 3 }]);
     await assert.rejects(as("anon", null, () => dashboard()));
+    await db.query("insert into public.profile_published(username,user_id,settings) values('charlie',$1,$2::jsonb)", [id(3), JSON.stringify({ avatar: "https://example.test/avatar.png", description: "Ready" })]);
+    await db.exec(levels);
+    await db.exec(levels);
+    const boundaries = await db.query("select private.referral_level_v3(n::bigint) as level from unnest(array[1,4,5,9,10,24,25]) n");
+    assert.deepEqual(boundaries.rows.map(row => row.level), [1, 1, 2, 2, 3, 3, 4]);
+    result = await as("authenticated", 1, async () => (await dashboard()).rows[0].value);
+    assert.equal(result.badges.length, 1);
+    assert.deepEqual({ id: result.badges[0].id, color: result.badges[0].color, background: result.badges[0].background, visible: result.badges[0].visible, x: result.badges[0].x, y: result.badges[0].y, earnedCount: result.badges[0].earnedCount, level: result.badges[0].level }, { id: badge, color: "#aabbcc", background: true, visible: true, x: 25, y: 75, earnedCount: 2, level: 1 });
+    const otherBadge = (await db.query("select id from private.referral_diamonds_v2 where invited_id=$1", [id(3)])).rows[0].id;
+    await assert.rejects(as("authenticated", 1, () => db.query("select public.builder_referral_save_badge_with_background($1,$2,true,25,75,true)", [otherBadge, "#aabbcc"])));
+    await as("authenticated", 1, () => saveBackground(true));
+    await db.query("insert into public.profile_published(username,user_id,settings) values('oauthuser',$1,$2::jsonb)", [id(4), JSON.stringify({ avatar: "https://example.test/avatar.png", description: "Ready" })]);
+    for (const [additional, expectedCount, level] of [[2, 5, 2], [5, 10, 3], [15, 25, 4]]) {
+      await db.query("insert into private.referral_diamonds_v2(owner_id,invited_username) select $1,'fixture' from generate_series(1,$2::integer)", [id(1), additional]);
+      const current = await as("authenticated", 1, async () => (await dashboard()).rows[0].value);
+      assert.equal(current.badges.length, 1);
+      assert.equal(current.badges[0].id, badge);
+      assert.equal(current.badges[0].earnedCount, expectedCount);
+      assert.equal(current.badges[0].level, level);
+      const publicBadges = await as("anon", null, async () => (await db.query("select public.builder_referral_public_badges('alice') as value")).rows[0].value);
+      assert.equal(publicBadges.length, 1);
+      assert.equal(publicBadges[0].earnedCount, expectedCount);
+      assert.equal(publicBadges[0].level, level);
+      assert.equal(publicBadges[0].inviteCount, 3);
+    }
     await db.query("delete from auth.users where id=$1", [id(2)]);
     assert.equal((await as("authenticated", 1, async () => (await dashboard()).rows[0].value)).badges.length, 1);
-    assert.equal((await as("anon", null, async () => (await db.query("select public.builder_referral_public_badges('alice') as value")).rows[0].value))[0].inviteCount, 2);
+    const afterDelete = (await as("anon", null, async () => (await db.query("select public.builder_referral_public_badges('alice') as value")).rows[0].value))[0];
+    assert.equal(afterDelete.inviteCount, 2);
+    assert.equal(afterDelete.earnedCount, 25);
+    assert.equal(afterDelete.level, 4);
   } finally { await db.close(); }
 });

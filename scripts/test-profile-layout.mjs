@@ -107,6 +107,8 @@ test('each Diamond is draggable in the block editor and saves its own position',
   page.emit('pointerdown',{...event,clientX:400,clientY:300});
   assert.equal(page.messages.at(-1).label,'Diamond');
   page.emit('pointermove',{...event,clientX:480,clientY:360});page.flush();page.emit('pointerup',event);
+  assert.match(first.node.style.left,/60vw/);
+  assert.match(first.node.style.top,/60vh/);
   const moved=page.messages.findLast(message=>message.type==='iwtxz-referral-position');
   assert.deepEqual({id:moved.id,x:moved.x,y:moved.y},{id,x:60,y:60});
   assert.equal(page.messages.some(message=>message.type==='iwtxz-layout-change'),false);

@@ -9,16 +9,16 @@
     container.replaceChildren();
     for (const badge of badges) {
       if (!badge || !/^#[a-f0-9]{6}$/.test(badge.color) || !Number.isInteger(badge.x) || badge.x < 0 || badge.x > 100 || !Number.isInteger(badge.y) || badge.y < 0 || badge.y > 100) continue;
-      if (typeof badge.background !== "boolean" || !Number.isSafeInteger(badge.inviteCount) || badge.inviteCount < 0) {
+      if (typeof badge.background !== "boolean" || !Number.isSafeInteger(badge.inviteCount) || badge.inviteCount < 0 || !Number.isInteger(badge.level) || badge.level < 1 || badge.level > 4) {
         console.error("Сервер вернул неверные данные значка Diamond.");
         continue;
       }
       const icon = document.createElement("span");
-      icon.className = "referral-diamond";
+      icon.className = `referral-diamond referral-level-${badge.level}`;
       icon.classList.toggle("has-background", badge.background);
       icon.setAttribute("role", "img");
       icon.setAttribute("tabindex", "0");
-      icon.setAttribute("aria-label", `Diamond. Приглашено: ${badge.inviteCount}`);
+      icon.setAttribute("aria-label", `Diamond, уровень ${badge.level}. Приглашено: ${badge.inviteCount}`);
       icon.dataset.tooltipSide = badge.x < 20 ? "left" : badge.x > 80 ? "right" : "center";
       if (typeof badge.id === "string" && /^[a-f0-9-]{36}$/.test(badge.id)) {
         icon.dataset.referralId = badge.id;
@@ -27,8 +27,8 @@
       }
       icon.style.color = badge.color;
       const margin = badge.background ? 22 : 15;
-      icon.style.left = `clamp(${margin}px, ${badge.x}%, calc(100% - ${margin}px))`;
-      icon.style.top = `clamp(${margin}px, ${badge.y}%, calc(100% - ${margin}px))`;
+      icon.style.left = `clamp(${margin}px, ${badge.x}vw, calc(100vw - ${margin}px))`;
+      icon.style.top = `clamp(${margin}px, ${badge.y}vh, calc(100vh - ${margin}px))`;
       const art = document.createElement("span");
       art.className = "referral-diamond-art";
       art.setAttribute("aria-hidden", "true");

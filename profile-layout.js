@@ -42,8 +42,8 @@
       if(key.startsWith('diamond:')){
         const point=badgePositions.get(key);if(!point)return;
         const margin=node.classList.contains('has-background')?22:15;
-        node.style.left=`clamp(${margin}px, ${50+point.x*1.25}%, calc(100% - ${margin}px))`;
-        node.style.top=`clamp(${margin}px, ${50+point.y*1.25}%, calc(100% - ${margin}px))`;
+        node.style.left=`clamp(${margin}px, ${50+point.x*1.25}vw, calc(100vw - ${margin}px))`;
+        node.style.top=`clamp(${margin}px, ${50+point.y*1.25}vh, calc(100vh - ${margin}px))`;
         node.dataset.tooltipSide=point.x < -24?'left':point.x > 24?'right':'center';
         node.querySelector?.('.referral-diamond-tooltip')?.classList.toggle('above',point.y > 24);
         return;

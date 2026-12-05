@@ -39,8 +39,8 @@
 
   function badgeCard(badge) {
     const card = element("div", "", "referral-diamond-card");
-    const heading = element("h4", `Diamond · ${badge.username}`);
-    const preview = element("span", "", "referral-diamond-preview");
+    const heading = element("h4", `Diamond · уровень ${badge.level}`);
+    const preview = element("span", "", `referral-diamond-preview referral-level-${badge.level}`);
     preview.setAttribute("aria-label", "Значок Diamond");
     preview.append(element("span", "", "referral-diamond-art"));
     const colorLabel = element("label", "Цвет свечения", "field");
@@ -78,12 +78,16 @@
         notify(status, error.message || "Не удалось сохранить значок.", true);
       } finally { save.disabled = false; }
     });
-    card.append(heading, preview, colorLabel, visibleLabel, backgroundLabel, positionHint, save, status);
+    const nextLevel = [5, 10, 25][badge.level - 1];
+    const progress = element("p", nextLevel
+      ? `Выполнено приглашений: ${badge.earnedCount}. До следующего уровня: ${nextLevel - badge.earnedCount}.`
+      : `Выполнено приглашений: ${badge.earnedCount}. Достигнут максимальный уровень.`, "hint");
+    card.append(heading, preview, progress, colorLabel, visibleLabel, backgroundLabel, positionHint, save, status);
     return card;
   }
 
   function render(data) {
-    if (!/^[a-f0-9]{32}$/.test(data?.code) || !Array.isArray(data.invites) || !Array.isArray(data.badges) || data.badges.some(badge => typeof badge.background !== "boolean")) throw new Error("Сервер вернул неверные данные приглашений. Обнови настройки базы.");
+    if (!/^[a-f0-9]{32}$/.test(data?.code) || !Array.isArray(data.invites) || !Array.isArray(data.badges) || data.badges.length > 1 || data.badges.some(badge => typeof badge.background !== "boolean" || !Number.isSafeInteger(badge.earnedCount) || badge.earnedCount < 1 || !Number.isInteger(badge.level) || badge.level < 1 || badge.level > 4)) throw new Error("Сервер вернул неверные данные приглашений. Обнови настройки базы.");
     badges = data.badges;
     inviteCount = data.invites.length;
     loaded = true;
@@ -113,16 +117,22 @@
     const list = element("ul", "", "referral-invite-list");
     for (const invite of data.invites) list.append(element("li", `@${invite.username} · ${invite.awarded ? "профиль заполнен" : "ожидаем заполнения профиля"}`));
     if (!data.invites.length) list.append(element("li", "Пока нет приглашённых."));
-    const badgesTitle = element("h3", "Твои значки Diamond");
+    const badgesTitle = element("h3", "Твой значок Diamond");
     const reward = element("div", "", "referral-reward");
-    const rewardIcon = element("span", "", "referral-diamond-preview has-background");
-    rewardIcon.setAttribute("aria-label", "Пример значка Diamond");
-    rewardIcon.append(element("span", "", "referral-diamond-art"));
     const rewardText = element("div");
-    rewardText.append(element("h3", "Награда за приглашение"), element("p", "За каждого приглашённого ты получишь светящийся Diamond. Его цвет, фон и положение можно настроить.", "hint"));
-    reward.append(rewardIcon, rewardText);
+    rewardText.append(element("h3", "Награда за приглашения"), element("p", "Первый заполненный профиль откроет Diamond. Значок улучшается за 1, 5, 10 и 25 выполненных приглашений; цвет, фон и положение можно настроить.", "hint"));
+    const levels = element("div", "", "referral-reward-levels");
+    for (const [index, threshold] of [1, 5, 10, 25].entries()) {
+      const sample = element("div", "", "referral-reward-level");
+      const icon = element("span", "", `referral-diamond-preview has-background referral-level-${index + 1}`);
+      icon.setAttribute("aria-label", `Diamond, уровень ${index + 1}`);
+      icon.append(element("span", "", "referral-diamond-art"));
+      sample.append(icon, element("span", String(threshold)));
+      levels.append(sample);
+    }
+    reward.append(rewardText, levels);
     content.append(title, hint, link, copy, status, reward, invitesTitle, list, badgesTitle);
-    if (!data.badges.length) content.append(element("p", "Значков пока нет.", "hint"));
+    if (!data.badges.length) content.append(element("p", "Значка пока нет.", "hint"));
     for (const badge of data.badges) content.append(badgeCard(badge));
   }
 
