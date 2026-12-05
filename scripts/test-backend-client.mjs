@@ -61,6 +61,11 @@ function load(overrides = {}) {
       return {
         select(value) { columns = value; return this; },
         eq(key, value) { filter = [key, value]; return this; },
+        order() { return this; },
+        async limit(count) {
+          state.calls.push({ method: "list", table, columns, count });
+          return { data: [...state.published.values()], error: null };
+        },
         async maybeSingle() {
           state.calls.push({ method: "query", table, columns, filter });
           if (state.queryError) return { data: null, error: state.queryError };
@@ -433,6 +438,14 @@ test("a missing draft preserves the published settings, while malformed saved da
   state.draft = null;
   state.active = false;
   await rejects(api.request("/api/builder/sites/list"), 401, "unauthorized");
+});
+
+test("gallery requests published background types along with their URLs", async () => {
+  const { api, state } = load();
+  state.published.set("alice", { username: "alice", background: "https://example.test/clip", backgroundType: "video" });
+  const profiles = await api.listPublishedProfiles(60);
+  assert.equal(profiles[0].backgroundType, "video");
+  assert.match(state.calls.find(call => call.method === "list").columns, /backgroundType:settings->>backgroundType/);
 });
 
 test("uploads sniff safe bytes, correct mislabeled media and use own immutable storage paths", async () => {

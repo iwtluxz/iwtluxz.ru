@@ -8,10 +8,35 @@
   const safeImage = (value) => {
     if (typeof value !== "string" || !value) return "";
     if (/^https:\/\//i.test(value)) return value;
-    return /^(?![a-z][a-z0-9+.-]*:|\/\/)[\w./%-]+$/i.test(value) ? value : "";
+    return /^(?![a-z][a-z0-9+.-]*:|\/\/)[\w./%?&=#-]+$/i.test(value) ? value : "";
   };
   const safeColor = (value, fallback) => (/^#[0-9a-f]{6}$/i.test(value || "") ? value : fallback);
   const isVideo = (url) => /\.(?:mp4|webm)(?:[?#]|$)/i.test(url);
+  function showVideo(cover) {
+    if (cover.querySelector("video")) return;
+    const video = document.createElement("video");
+    video.className = "gallery-cover-video";
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.src = cover.dataset.video;
+    cover.prepend(video);
+  }
+  const videoObserver = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      const cover = entry.target;
+      if (entry.isIntersecting) {
+        showVideo(cover);
+      } else {
+        const video = cover.querySelector("video");
+        if (video) {
+          video.removeAttribute("src");
+          video.load();
+          video.remove();
+        }
+      }
+    }
+  }, { rootMargin: "150px" }) : null;
 
   function card(profile) {
     const link = document.createElement("a");
@@ -24,7 +49,8 @@
     const background = safeImage(profile.background);
     const cover = document.createElement("span");
     cover.className = "gallery-cover";
-    if (background && !isVideo(background)) cover.style.backgroundImage = `url("${background.replace(/["\\]/g, "")}")`;
+    if (background && (profile.backgroundType === "video" || isVideo(background))) cover.dataset.video = background;
+    else if (background) cover.style.backgroundImage = `url("${background.replace(/["\\]/g, "")}")`;
     const avatar = document.createElement("img");
     avatar.className = "gallery-avatar";
     avatar.alt = "";
@@ -83,6 +109,10 @@
         });
         track.append(group);
       }
+      track.querySelectorAll(".gallery-cover[data-video]").forEach(cover => {
+        if (videoObserver) videoObserver.observe(cover);
+        else showVideo(cover);
+      });
       track.style.setProperty("--gallery-seconds", `${Math.max(40, cards.length * 8) + r * 4}s`);
       track.style.setProperty("--i", String(r));
       track.style.setProperty("--gallery-copies", String(copies));

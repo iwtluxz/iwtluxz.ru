@@ -704,7 +704,7 @@
     const key = input.dataset.upload;
     const version = sessionVersion;
     const extensionType = mimeByExtension[file.name.split(".").pop().toLowerCase()] || "";
-    const type = key === "customFont" ? extensionType : file.type || extensionType;
+    const type = key === "customFont" || (key === "music" && extensionType === "audio/mp4") ? extensionType : file.type || extensionType;
     const image = /^image\/(png|jpeg|gif|webp)$/.test(type);
     const allowed = key === "customFont" ? /^font\/(woff|woff2|ttf|otf)$/.test(type)
       : key === "music" ? /^audio\/(mpeg|mp3|ogg|wav|x-wav|mp4|webm)$/.test(type)

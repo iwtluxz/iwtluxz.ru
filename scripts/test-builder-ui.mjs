@@ -36,11 +36,12 @@ function loadBuilder(request, query = "", missingIds = [], staleBadgePicker = fa
   const buttons = [elements.get("authSubmit"), elements.get("showPassword"), loginTab, signupTab];
   const previewMessages = [];
   elements.get("previewFrame").contentWindow = { postMessage(message) { previewMessages.push(message); } };
-  const uploadInput=elements.get("avatarFile"), uploadNote=new Element();
-  if(upload){uploadInput.dataset.upload="avatar";uploadInput.files=[upload.file];uploadNote.dataset.fileNote="avatar";}
+  const uploadKey=upload?.key || "avatar";
+  const uploadInput=elements.get(uploadKey+"File"), uploadNote=new Element();
+  if(upload){uploadInput.dataset.upload=uploadKey;uploadInput.files=[upload.file];uploadNote.dataset.fileNote=uploadKey;}
   const body = new Element(); body.classList.add("auth-locked");
   const document = { body,
-    querySelector(selector) { return selector === '[data-auth-mode="login"]' ? loginTab : selector === '[data-auth-mode="signup"]' ? signupTab : upload && selector === '[data-file-note="avatar"]' ? uploadNote : elements.get(selector.slice(1)); },
+    querySelector(selector) { return selector === '[data-auth-mode="login"]' ? loginTab : selector === '[data-auth-mode="signup"]' ? signupTab : upload && selector === `[data-file-note="${uploadKey}"]` ? uploadNote : elements.get(selector.slice(1)); },
     querySelectorAll(selector) { return selector === "[data-auth-mode]" ? [loginTab, signupTab] : selector === "#authForm button, [data-auth-mode]" ? buttons : upload && selector === "[data-upload]" ? [uploadInput] : upload && selector === "[data-file-note]" ? [uploadNote] : []; } };
   const location = new URL("https://example.test/" + query);
   const navigations=[];location.replace=url=>navigations.push(url);
@@ -177,6 +178,23 @@ test("large uploaded pictures are compressed before the backend request", async 
     assert.equal(uploaded.headers['content-type'],'image/webp');
     assert.match(uploaded.path,/picture\.webp/);
   }finally{ui.close();}
+});
+
+test("M4A uploads work when the browser reports a nonstandard MIME type", async () => {
+  for (const type of ["audio/x-m4a", "video/mp4", "application/octet-stream", ""]) {
+    const file={name:"track.m4a",size:1024,type};
+    let uploaded;
+    const ui=loadBuilder(async(path,options)=>{
+      if(path.includes('/assets/upload')){uploaded=options;return {url:'https://example.test/track.m4a'};}
+      return response(path);
+    },'',[],false,new Map(),null,{key:"music",file});
+    try {
+      await ui.submit();
+      await ui.elements.get("musicFile").fire("change");
+      assert.equal(uploaded.body,file);
+      assert.equal(uploaded.headers["content-type"],"audio/mp4");
+    } finally {ui.close();}
+  }
 });
 
 test("login and generic profile templates do not preload the 4 MB default avatar", async()=>{

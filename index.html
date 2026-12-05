@@ -12,7 +12,7 @@
   <script src="profile-links.js?v=40c61c4a7df8" defer></script>
   <script src="vendor/supabase-2.102.0.min.js" defer></script>
   <script src="backend-config.js?v=1353af5aba7d" defer></script>
-  <script src="backend-client.js?v=67eb2eda2ee0" defer></script>
+  <script src="backend-client.js?v=dd9998d31c15" defer></script>
   <script src="profile-decorations.js?v=f054d93c0896" defer></script>
   <script src="profile-features.js?v=612e9198ee62" defer></script>
   <script src="music-library.js?v=2fab4296d8bb" defer></script>
@@ -26,12 +26,12 @@
   <script src="discord-badges.js?v=1637b0a4abd4" defer></script>
   <script src="builder-discord-badges.js?v=0dfb6a1ce948" defer></script>
   <script src="profile-badge-overflow.js?v=773a662ee0c8" defer></script>
-  <script src="login-gallery.js?v=8bced05656fb" defer></script>
+  <script src="login-gallery.js?v=835145fd5ca3" defer></script>
   <script src="image-compression.js?v=68e15b806c42" defer></script>
   <script src="site-chrome.js?v=c3c36e0f1f7e" defer></script>
   <script src="telegram-notification.js?v=3" defer></script>
   <script src="referral-auth.js?v=49d57b05af13" defer></script>
-  <script src="builder.js?v=35242da19d67" defer></script>
+  <script src="builder.js?v=ba584f194f28" defer></script>
   <script src="builder-discord-dialog.js?v=f038935de49e" defer></script>
   <link rel="stylesheet" href="profile-features.css?v=cd98ee312d30">
   <link rel="stylesheet" href="music-services.css?v=7c729d89a2af">
@@ -44,7 +44,7 @@
   <link rel="stylesheet" href="builder-discord-dialog.css?v=ea6d9814a13a">
   <link rel="stylesheet" href="builder-discord-badges.css?v=302a754e1218">
   <link rel="stylesheet" href="profile-badge-overflow.css?v=a5a7476caf8c">
-  <link rel="stylesheet" href="login-gallery.css?v=3560d0d5559c">
+  <link rel="stylesheet" href="login-gallery.css?v=87b75b0bd689">
 </head>
 <body class="auth-locked editor-simple">
   <header class="topbar">
@@ -956,7 +956,7 @@
           <header class="section-head"><span class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></span><div><h2 id="musicHeading">Музыка</h2><p class="section-description">Твоя библиотека, аудиофайлы и ссылки — всё для музыки на странице.</p></div></header>
           <div class="music-own-files" id="ownMusicFiles">
           <div class="music-library" id="musicLibrary"><h3>Моя библиотека</h3><p class="hint">Ссылки на треки YouTube, SoundCloud, Bandcamp или Vimeo.</p><div class="library-import"><input type="url" data-library-url placeholder="Ссылка на трек" aria-label="Ссылка для библиотеки" maxlength="1000"><button class="button" type="button" data-library-import>Добавить</button></div><p class="status" role="status" aria-live="polite" data-library-status></p><ul class="library-list" data-library-list></ul></div>
-          <div class="upload-card"><div class="upload-details"><label for="musicFile">Твой трек</label><input id="musicFile" data-upload="music" type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/mp4,audio/webm"><span class="hint" data-file-note="music">MP3, OGG, WAV, M4A или WebM · до 4 МБ</span></div><button type="button" class="text-button" data-remove="music">Убрать</button></div>
+          <div class="upload-card"><div class="upload-details"><label for="musicFile">Твой трек</label><input id="musicFile" data-upload="music" type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/mp4,audio/webm,.m4a"><span class="hint" data-file-note="music">MP3, OGG, WAV, M4A или WebM · до 4 МБ</span></div><button type="button" class="text-button" data-remove="music">Убрать</button></div>
           <div class="url-details music-direct-url"><h3>Прямая ссылка на аудио</h3><label class="field">Ссылка на аудиофайл<input id="musicUrl" data-asset-url="music" type="url" placeholder="https://…/track.mp3"></label><p class="hint">MP3 и другие аудиофайлы работают сразу. Для скачивания с YouTube или SoundCloud вставь ссылку в «Мою библиотеку». Яндекс Музыку и Spotify ищи в подборке ниже.</p></div>
           <label class="field">Название трека<input id="musicTitle" maxlength="80" placeholder="Исполнитель — название"></label>
           <div class="upload-card"><img id="coverThumbnail" class="cover-thumbnail" src="img/tree.png" alt="Обложка трека"><div class="upload-details"><label for="musicCoverFile">Обложка</label><input id="musicCoverFile" data-upload="musicCover" type="file" accept="image/png,image/jpeg,image/gif,image/webp"><span class="hint" data-file-note="musicCover">Картинки сжимаются автоматически · GIF до 4 МБ</span></div><button type="button" class="text-button" data-remove="musicCover">Убрать</button></div>

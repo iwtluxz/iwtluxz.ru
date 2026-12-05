@@ -947,7 +947,7 @@
 
   async function listPublishedProfiles(limit = 40) {
     const count = Math.min(Math.max(Math.trunc(Number(limit)) || 40, 1), 100);
-    const columns = "username,published_at,nickname:settings->>nickname,description:settings->>description,avatar:settings->>avatar,background:settings->>background,accent:settings->>accentColor,gradient:settings->>nicknameGradient,gradientStart:settings->>nicknameGradientStart,gradientEnd:settings->>nicknameGradientEnd";
+    const columns = "username,published_at,nickname:settings->>nickname,description:settings->>description,avatar:settings->>avatar,background:settings->>background,backgroundType:settings->>backgroundType,accent:settings->>accentColor,gradient:settings->>nicknameGradient,gradientStart:settings->>nicknameGradientStart,gradientEnd:settings->>nicknameGradientEnd";
     const result = await getPublicClient().from("profile_published").select(columns).order("published_at", { ascending: false }).limit(count);
     const rows = throwIfError(result);
     if (!Array.isArray(rows)) throw error(503, "Сервер вернул неверный список страниц.", "invalid_response");
