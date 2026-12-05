@@ -165,7 +165,7 @@ test('overflow allows scrolling and dragging with document-relative coordinates'
   layout.dispose();
 });
 
-test('a centered public Diamond stays centered when it collides with a larger block',()=>{
+test('a public Diamond stays at its saved position even when other blocks overlap it',()=>{
   const name=nodeFixture({left:280,top:170,width:240,height:260}),diamond=nodeFixture({left:385,top:285,width:30,height:30});
   Object.assign(diamond.node.dataset,{referralX:'50',referralY:'50'});
   const page=fixture(false,name.node,null,[diamond.node]),layout=page.api.create();
@@ -174,25 +174,56 @@ test('a centered public Diamond stays centered when it collides with a larger bl
   page.flush();
   assert.ok(!('layoutPending' in diamond.node.dataset));
   const a=name.node.getBoundingClientRect(),b=diamond.node.getBoundingClientRect();
-  assert.ok(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top);
+  assert.equal(b.top,285);
+  assert.ok(b.top<a.bottom&&b.bottom>a.top);
   assert.equal(b.left+b.width/2,400);
   assert.equal(diamond.node.dataset.layoutBlock,undefined);
   assert.equal(page.messages.length,0);
   layout.dispose();
 });
 
-test('a settled Diamond does not follow small movements of a nearby block',()=>{
+test('a Diamond stays fixed when nearby blocks move or finish loading',()=>{
   const name=nodeFixture({left:310,top:270,width:180,height:60}),diamond=nodeFixture({left:385,top:255,width:30,height:30});
   Object.assign(diamond.node.dataset,{referralX:'50',referralY:'45'});
   const page=fixture(false,name.node,null,[diamond.node]),layout=page.api.create();
   layout.apply({layoutVersion:2});page.flush();
   const before=diamond.node.getBoundingClientRect();
+  assert.equal(before.top,255);
   name.box.top+=4;page.resize(800,600);page.flush();
   assert.equal(diamond.node.getBoundingClientRect().top,before.top);
   name.box.top-=40;page.resize(800,600);page.flush();
-  assert.ok(diamond.node.getBoundingClientRect().bottom<=name.node.getBoundingClientRect().top);
+  assert.equal(diamond.node.getBoundingClientRect().top,before.top);
   name.box.left=50;page.resize(800,600);page.flush();
   assert.equal(diamond.node.getBoundingClientRect().top,255);
+  layout.dispose();
+});
+
+test('a Diamond stays fixed and remains draggable when changing content enables scrolling',()=>{
+  const name=nodeFixture({left:10,top:10,width:300,height:50}),views=nodeFixture({left:10,top:110,width:300,height:30}),diamond=nodeFixture({left:145,top:105,width:30,height:30});
+  Object.assign(diamond.node.dataset,{referralId:'abc',referralX:'50',referralY:'67'});
+  const page=fixture(true,name.node,views.node,[diamond.node]),layout=page.api.create();
+  const viewportHeight=180;
+  diamond.node.getBoundingClientRect=()=>{
+    const top=diamond.node.style.top||'';
+    const center=top.endsWith('px')?Number.parseFloat(top):viewportHeight*Number((top.match(/,\s*([\d.]+)vh/)||[])[1]||67)/100;
+    return {left:145,right:175,top:center-15-(page.window.scrollY||0),bottom:center+15-(page.window.scrollY||0),width:30,height:30};
+  };
+  page.resize(320,viewportHeight);layout.apply({owner:'alice',layoutVersion:2});page.flush();
+  const before=diamond.node.getBoundingClientRect().top;
+  name.box.height=130;views.box.height=130;page.resize(320,viewportHeight);page.flush();page.flush();
+  assert.equal(page.classes.has('iwtxz-layout-overflow'),true);
+  assert.ok(Math.abs(diamond.node.getBoundingClientRect().top-before)<.01);
+  name.box.height=190;page.resize(320,viewportHeight);page.flush();page.flush();
+  assert.ok(Math.abs(diamond.node.getBoundingClientRect().top-before)<.01);
+  layout.setEditing(true);layout.setGrid({snap:false});
+  const event={target:diamond.node,pointerId:1,button:0,preventDefault(){},stopPropagation(){}};
+  page.emit('pointerdown',{...event,clientX:160,clientY:before+15});
+  page.emit('pointermove',{...event,clientX:160,clientY:before+25});page.flush();
+  assert.ok(Math.abs(diamond.node.getBoundingClientRect().top-before-10)<.01);
+  page.emit('pointermove',{...event,clientX:160,clientY:before+115});page.flush();
+  assert.ok(diamond.node.getBoundingClientRect().top>viewportHeight,'Diamond can be dragged below the viewport');
+  page.emit('pointerup',event);page.flush();
+  assert.ok(page.messages.some(message=>message.type==='iwtxz-referral-position'&&message.id==='abc'));
   layout.dispose();
 });
 
