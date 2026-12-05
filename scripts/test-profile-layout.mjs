@@ -169,12 +169,30 @@ test('a centered public Diamond stays centered when it collides with a larger bl
   const name=nodeFixture({left:280,top:170,width:240,height:260}),diamond=nodeFixture({left:385,top:285,width:30,height:30});
   Object.assign(diamond.node.dataset,{referralX:'50',referralY:'50'});
   const page=fixture(false,name.node,null,[diamond.node]),layout=page.api.create();
-  layout.apply({layoutVersion:2,objectPositions:{name:{x:0,y:0}}});page.flush();
+  layout.apply({layoutVersion:2,objectPositions:{name:{x:0,y:0}}});
+  assert.ok('layoutPending' in diamond.node.dataset,'the badge waits for its first resolved position');
+  page.flush();
+  assert.ok(!('layoutPending' in diamond.node.dataset));
   const a=name.node.getBoundingClientRect(),b=diamond.node.getBoundingClientRect();
   assert.ok(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top);
   assert.equal(b.left+b.width/2,400);
   assert.equal(diamond.node.dataset.layoutBlock,undefined);
   assert.equal(page.messages.length,0);
+  layout.dispose();
+});
+
+test('a settled Diamond does not follow small movements of a nearby block',()=>{
+  const name=nodeFixture({left:310,top:270,width:180,height:60}),diamond=nodeFixture({left:385,top:255,width:30,height:30});
+  Object.assign(diamond.node.dataset,{referralX:'50',referralY:'45'});
+  const page=fixture(false,name.node,null,[diamond.node]),layout=page.api.create();
+  layout.apply({layoutVersion:2});page.flush();
+  const before=diamond.node.getBoundingClientRect();
+  name.box.top+=4;page.resize(800,600);page.flush();
+  assert.equal(diamond.node.getBoundingClientRect().top,before.top);
+  name.box.top-=40;page.resize(800,600);page.flush();
+  assert.ok(diamond.node.getBoundingClientRect().bottom<=name.node.getBoundingClientRect().top);
+  name.box.left=50;page.resize(800,600);page.flush();
+  assert.equal(diamond.node.getBoundingClientRect().top,255);
   layout.dispose();
 });
 
@@ -215,6 +233,23 @@ test('dragging the Discord card does not push other profile blocks',()=>{
   assert.equal(name.node.getBoundingClientRect().top,nameBefore.top);
   assert.equal(discord.node.getBoundingClientRect().top,moved.top);
   layout.dispose();
+});
+
+test('the editor does not clear a public badge before its referral dashboard loads',async()=>{
+  const referralSource=await readFile(new URL('../referral-init.js',import.meta.url),'utf8');
+  const messages=[],node=()=>({style:{},classList:{toggle(){}},append(){},replaceChildren(){},setAttribute(){},addEventListener(){}});
+  const content=node(),frame={contentWindow:{postMessage:data=>messages.push(data)}};
+  const window={IwtxzBackend:{request:async()=>({code:'a'.repeat(32),invites:[],badges:[]})}};
+  const document={getElementById:id=>id==='referralContent'?content:id==='previewFrame'?frame:null,createElement:node};
+  vm.runInNewContext(referralSource,{window,document,location:{origin:'https://iwtxz.su'},Promise,Map});
+  window.IwtxzReferralPanel.preview();
+  assert.equal(messages.length,0);
+  assert.equal(await window.IwtxzReferralPanel.open(),true);
+  assert.equal(messages.length,1);
+  window.IwtxzReferralPanel.preview();
+  assert.equal(messages.length,2);
+  window.IwtxzReferralPanel.reset();
+  assert.equal(messages.length,3);
 });
 
 test('each Diamond is draggable in the block editor and saves its own position',()=>{

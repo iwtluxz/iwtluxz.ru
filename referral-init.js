@@ -156,7 +156,7 @@
       return false;
     },
     ensure() { return loaded ? Promise.resolve(true) : this.open(); },
-    preview() { updatePreview(); },
+    preview() { if (loaded) updatePreview(); },
     async move(id, x, y) {
       const badge = badges.find(item => item.id === id);
       if (!badge || !badge.visible || ![x, y].every(value => Number.isInteger(value) && value >= 0 && value <= 100)) throw new Error("Не удалось определить значок для перемещения.");

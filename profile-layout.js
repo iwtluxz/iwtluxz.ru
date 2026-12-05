@@ -31,21 +31,26 @@
     const gap=10,placed=[],result=new Map();
     for(const block of blocks){
       const {key,rect}=block,w=rect.width,h=rect.height,left=rect.left;
-      const top=Math.max(gap,rect.top),ys=[top,gap];
+      const top=Math.max(gap,rect.top);
+      const desiredBlocked=placed.some(other=>left<other.rect.right+gap&&left+w>other.rect.left-gap&&top<other.rect.bottom+gap&&top+h>other.rect.top-gap);
+      const preferred=desiredBlocked?(block.preferredTop??top):top,ys=[preferred,top,gap];
       for(const other of placed){
-        ys.push(other.rect.top-h-gap,other.rect.bottom+gap);
+        // Reserve room for nearby animated blocks without making Diamond follow them.
+        const clearance=key.startsWith('diamond:')?30:gap;
+        ys.push(other.rect.top-h-clearance,other.rect.bottom+clearance);
       }
       let best=null,bestCost=Infinity;
       for(const y of ys){
         if(y<gap)continue;
         const candidate={left,top:y,right:left+w,bottom:y+h};
         if(placed.some(other=>{
-          const occupied=other.rect;
-          return candidate.left<occupied.right+gap&&candidate.right>occupied.left-gap&&candidate.top<occupied.bottom+gap&&
-            (block.order===other.block.order||candidate.bottom>occupied.top-gap);
+          const occupied=other.rect,keepPosition=(!desiredBlocked&&y===top)||(desiredBlocked&&block.preferredTop!==undefined&&y===preferred);
+          const clearance=key.startsWith('diamond:')&&!keepPosition?30:gap;
+          return candidate.left<occupied.right+clearance&&candidate.right>occupied.left-clearance&&candidate.top<occupied.bottom+clearance&&
+            (block.order===other.block.order||candidate.bottom>occupied.top-clearance);
         }))continue;
         const overflow=Math.max(0,candidate.bottom-(height-gap));
-        const cost=(allowOverflow?0:overflow*overflow*1000000)+(y-top)**2;
+        const cost=(allowOverflow?0:overflow*overflow*1000000)+(y-preferred)**2;
         if(cost<bestCost){best=candidate;bestCost=cost;}
       }
       if(!best)throw new Error('Не удалось разместить блок профиля.');
@@ -56,7 +61,7 @@
   function create(){
     const signal=new AbortController(),reduced=matchMedia('not all');
     const preview=window.parent!==window&&new URLSearchParams(location.search).get('preview')==='1';
-    const nodes=new Map(),originals=new Map(),badgePositions=new Map(),initialTitle=document.title||'iwtxz';
+    const nodes=new Map(),originals=new Map(),badgePositions=new Map(),badgePlacements=new Map(),initialTitle=document.title||'iwtxz';
     let site={},positions={},modelVersion=1,editing=false,selected='',drag=null,raf=0,timer=0,grid=normalizeGrid(),gridNode=null,guidesNode=null,overflow=false,layoutHeight=0,spacer=null;
     let phrases=[],phrase=0,character=0,deleting=false,paused=false,typeKey='',baseTitle=initialTitle,disposed=false;
     const post=data=>{if(preview)window.parent.postMessage(data,location.origin);};
@@ -127,14 +132,18 @@
       for(const key of nodes.keys())if(key!=='views')renderPoint(key);
       renderViewsDock();renderPoint('views');
       const scroll=overflow?window.scrollY||0:0,blocks=[];
+      const awaitingEntry=!document.body.classList.contains('is-entered')&&document.querySelector('#entryOverlay:not([hidden])');
+      const profile=awaitingEntry?document.querySelector('#profile'):null;
       for(const [key,node] of nodes){
         const rect=node.getBoundingClientRect();
         if(!rect.width||!rect.height)continue;
         const style=getComputedStyle(node);
-        if(style.display==='none'||style.visibility==='hidden')continue;
+        if(style.display==='none'||(style.visibility==='hidden'&&!profile?.contains(node)))continue;
         const point=key.startsWith('diamond:')?badgePositions.get(key):positions[key];
         const order=modelVersion>=2&&point?(.5+point.y/80)*(overflow?layoutHeight:innerHeight):rect.top+scroll+rect.height/2;
-        blocks.push({key,node,order,rect:{left:rect.left,top:rect.top+scroll,width:rect.width,height:rect.height}});
+        const placementKey=key.startsWith('diamond:')&&point?`${innerWidth}:${innerHeight}:${overflow?layoutHeight:0}:${point.x}:${point.y}:${rect.width}:${rect.height}`:'';
+        const previous=badgePlacements.get(key);
+        blocks.push({key,node,order,placementKey,preferredTop:placementKey&&previous?.key===placementKey?previous.top:undefined,rect:{left:rect.left,top:rect.top+scroll,width:rect.width,height:rect.height}});
       }
       const rank=key=>key.startsWith('diamond:')?keys.length+1:key==='volume'?keys.length:keys.indexOf(key);
       const active=editing?selected:'';
@@ -148,9 +157,14 @@
       }
       for(const block of blocks){
         const target=resolved.positions.get(block.key),dx=target.left-block.rect.left,dy=target.top-block.rect.top;
-        if(!dx&&!dy)continue;
-        const values=(block.node.style.getPropertyValue('translate').match(/-?[\d.]+/g)||[]).map(Number),zoom=effectiveZoom(block.node);
-        block.node.style.setProperty('translate',`${(values[0]||0)+dx/zoom}px ${(values[1]||0)+dy/zoom}px`);
+        if(dx||dy){
+          const values=(block.node.style.getPropertyValue('translate').match(/-?[\d.]+/g)||[]).map(Number),zoom=effectiveZoom(block.node);
+          block.node.style.setProperty('translate',`${(values[0]||0)+dx/zoom}px ${(values[1]||0)+dy/zoom}px`);
+        }
+        if(block.key.startsWith('diamond:')){
+          badgePlacements.set(block.key,{key:block.placementKey,top:target.top});
+          delete block.node.dataset.layoutPending;
+        }
       }
       if(overflow){
         if(!spacer){spacer=document.createElement('div');spacer.className='iwtxz-layout-spacer';spacer.setAttribute('aria-hidden','true');document.body.append(spacer);}
@@ -193,13 +207,14 @@
           found.add(key);
           const previous=nodes.get(key);
           if(previous!==node){
-            if(previous){if(drag?.node===previous)stopDrag(false);resizeObserver?.unobserve(previous);originals.delete(previous);}
+            if(previous){if(drag?.node===previous)stopDrag(false);resizeObserver?.unobserve(previous);originals.delete(previous);badgePlacements.delete(key);}
+            node.dataset.layoutPending='';
             nodes.set(key,node);badgePositions.set(key,cleanPoint((Number(node.dataset.referralX)-50)*.8,(Number(node.dataset.referralY)-50)*.8));
           }
           if(!originals.has(node)){originals.set(node,styleSnapshot(node));resizeObserver?.observe(node);}
           if(preview&&node.dataset.referralId){node.dataset.layoutBlock=key;node.classList.add('iwtxz-layout-block');}
         }
-        for(const [key,node] of nodes)if(key.startsWith('diamond:')&&!found.has(key)){if(drag?.node===node)stopDrag(false);resizeObserver?.unobserve(node);originals.delete(node);nodes.delete(key);badgePositions.delete(key);}
+        for(const [key,node] of nodes)if(key.startsWith('diamond:')&&!found.has(key)){if(drag?.node===node)stopDrag(false);resizeObserver?.unobserve(node);originals.delete(node);nodes.delete(key);badgePositions.delete(key);badgePlacements.delete(key);}
       }
       decorateEditing();scheduleRender();
     }
@@ -290,7 +305,7 @@
     addEventListener('resize',()=>{if(overflow){overflow=false;document.body.classList.remove('iwtxz-layout-overflow');spacer?.remove();spacer=null;}scheduleRender();},{passive:true,signal:signal.signal});document.addEventListener('transitionend',event=>{if(!event.target?.classList?.contains('avatar-badge'))scheduleRender();},{capture:true,signal:signal.signal});document.addEventListener('animationend',scheduleRender,{capture:true,signal:signal.signal});document.addEventListener('load',scheduleRender,{capture:true,signal:signal.signal});
     document.fonts?.addEventListener?.('loadingdone',scheduleRender,{signal:signal.signal});document.fonts?.ready.then(scheduleRender);
     document.addEventListener('visibilitychange',runTyping,{signal:signal.signal});addEventListener('iwtxz-preview-visibility',event=>{paused=event.detail===false;runTyping();},{signal:signal.signal});reduced.addEventListener('change',runTyping,{signal:signal.signal});
-    const observer=new MutationObserver(scheduleRender);observer.observe(document.body,{attributes:true,attributeFilter:['class'],childList:true});
+    const observer=new MutationObserver(scheduleRender);observer.observe(document.body,{attributes:true,attributeFilter:['class'],childList:true});observer.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
     function dispose(){
       if(disposed)return;disposed=true;stopTyping();signal.abort();observer.disconnect();resizeObserver?.disconnect();cancelAnimationFrame(raf);stopDrag(false);document.body.classList.remove('iwtxz-layout-editing','iwtxz-layout-overflow');spacer?.remove();
       for(const node of nodes.values()){const initial=originals.get(node);node.style.setProperty('translate',initial?.translate||'');node.classList.remove('iwtxz-layout-block','iwtxz-layout-draggable','is-layout-dragging','is-layout-selected');delete node.dataset.layoutBlock;delete node.dataset.layoutLabel;if(initial?.tabindex===null)node.removeAttribute('tabindex');else if(initial?.tabindex!==undefined)node.setAttribute('tabindex',initial.tabindex);}

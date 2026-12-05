@@ -18,6 +18,12 @@
   const entryButton = byId("entryButton");
   const pageMessage = byId("pageMessage");
   let currentSite = null;
+  let referralOwner = "";
+  function loadReferral(owner) {
+    if (!owner || owner === referralOwner) return;
+    referralOwner = owner;
+    void window.IwtxzReferralDisplay?.render(owner);
+  }
   let entered = isPreview;
   let previewSuspended = false;
   let toastTimer;
@@ -246,7 +252,7 @@
     const sourceChanged = (audio.getAttribute("src")||"") !== (window.IwtxzMusicServices?.source(site.music)?"":site.music);
     const ownerChanged = currentSite?.owner !== site.owner;
     currentSite = site;
-    if (ownerChanged) void window.IwtxzReferralDisplay?.render(site.owner);
+    if (ownerChanged) loadReferral(site.owner);
     document.title = `${site.title || site.nickname} | iwtxz`;
     document.documentElement.style.setProperty("--accent", /^#[0-9a-f]{6}$/i.test(site.accentColor) ? site.accentColor : "#f5f5f7");
     const avatarSize = Number(site.avatarSize);
@@ -392,6 +398,7 @@
       pageMessage.textContent = "Профиль не выбран. Открой свою страницу из личного кабинета.";
       return;
     }
+    loadReferral(username);
     const loadProfile = window.IwtxzBackend?.isConfigured()
       ? window.IwtxzBackend.request(`/api/builder/profile/${encodeURIComponent(username)}`)
       : ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
