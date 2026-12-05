@@ -102,6 +102,7 @@ h3 { font-size: 13px; font-weight: 600; }
 .nav-button:hover { color: var(--text); background: linear-gradient(90deg, #ffffff0d, #ffffff03); }
 .nav-button:hover .tab-icon { opacity: 1; }
 .nav-button.active { border-color: #ffffff30; background: linear-gradient(90deg, #ffffff1f, #ffffff05 75%, transparent); color: #fff; }
+.nav-button.active:focus-visible { outline: none; }
 .nav-button.active::before { content: ""; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 2px; border-radius: 2px; background: #fff; box-shadow: 0 0 10px #ffffff80; }
 .nav-button.active .tab-icon { opacity: 1; }
 .sidebar-note { margin-top: 30px; padding: 0 12px; color: var(--muted); font-size: 11px; line-height: 1.8; }
