@@ -79,6 +79,7 @@ function load(overrides = {}) {
         : { data: { profileSettingsVersion: state.oldEffectsServer ? 2 : state.oldInteractiveServer ? 3 : state.oldLayoutServer ? 4 : state.oldFreeLayoutServer ? 5 : state.oldEditorV2Server ? 6 : 7,editorV2:!state.oldEditorV2Server, freeLayout:!state.oldFreeLayoutServer, profileLayout: !state.oldLayoutServer, interactiveEffects: !state.oldInteractiveServer, customFonts: true, profileEffects: !state.oldEffectsServer, discordBadges:state.discordBadgesReady===true, discordBadgeVisibility:state.discordBadgeVisibilityReady===true, profileViewSettings:state.profileViewSettingsReady===true,profileCatalogLayout:state.profileCatalogLayoutReady===true }, error: null };
       if (name === "profile_record_view") return {data:state.viewCount ?? null,error:null};
       if (name === "builder_get_profile") return { data: state.draft || { id: state.username, owner: state.username, nickname: state.username }, error: null };
+      if (name === "builder_referral_save_badge_with_background") return { data: { ok: true }, error: null };
       if (name === "builder_save_profile") { state.draft = structuredClone(input.input); return { data: state.draft, error: null }; }
       if (name === "builder_publish_profile") {
         const publishedAt = Date.now();
@@ -146,6 +147,13 @@ async function rejects(promise, status, code) {
   await assert.rejects(promise, (failure) => failure.status === status && failure.code === code);
 }
 const post = (body) => ({ method: "POST", body: JSON.stringify(body) });
+
+test("saving a Diamond sends its background and position to the authenticated RPC", async () => {
+  const { api, state } = load();
+  await api.request("/api/builder/referral/badge", post({ id: userId, color: "#aabbcc", visible: true, x: 25, y: 75, background: true }));
+  const call = state.calls.find(item => item.name === "builder_referral_save_badge_with_background");
+  assert.deepEqual(JSON.parse(JSON.stringify(call.input)), { badge_id: userId, badge_color: "#aabbcc", badge_visible: true, badge_x: 25, badge_y: 75, badge_background: true });
+});
 
 test("music API uses the active session over HTTPS and never exposes the bearer in its result", async () => {
   const requests=[];

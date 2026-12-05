@@ -41,8 +41,11 @@
       const node=nodes.get(key);if(!node)return;
       if(key.startsWith('diamond:')){
         const point=badgePositions.get(key);if(!point)return;
-        node.style.left=`clamp(15px, ${50+point.x*1.25}%, calc(100% - 15px))`;
-        node.style.top=`clamp(15px, ${50+point.y*1.25}%, calc(100% - 15px))`;
+        const margin=node.classList.contains('has-background')?22:15;
+        node.style.left=`clamp(${margin}px, ${50+point.x*1.25}%, calc(100% - ${margin}px))`;
+        node.style.top=`clamp(${margin}px, ${50+point.y*1.25}%, calc(100% - ${margin}px))`;
+        node.dataset.tooltipSide=point.x < -24?'left':point.x > 24?'right':'center';
+        node.querySelector?.('.referral-diamond-tooltip')?.classList.toggle('above',point.y > 24);
         return;
       }
       node.style.setProperty('translate',originals.get(node)?.translate||'none');

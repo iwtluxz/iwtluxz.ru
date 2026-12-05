@@ -2,9 +2,19 @@
 .referral-diamond-card { display: grid; gap: 10px; padding: 16px; margin: 12px 0; border: 1px solid #ffffff24; border-radius: 10px; background: #080808; }
 .referral-diamond-card h4 { margin: 0; }
 .referral-diamond-card .field { margin: 0; }
-.referral-diamond-preview { font-size: 28px; text-shadow: 0 0 12px currentColor; }
+.referral-reward { display: flex; align-items: center; gap: 14px; padding: 14px; margin: 14px 0; border: 1px solid #ffffff24; border-radius: 10px; background: #080808; }
+.referral-reward h3, .referral-reward p { margin: 0; }
+.referral-reward p { margin-top: 6px; }
+.referral-reward .referral-diamond-preview { color: #a4eaff; }
+.referral-diamond-preview { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 40px; }
 .referral-diamonds { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
-.referral-diamond { position: absolute; width: 30px; height: 30px; transform: translate(-50%, -50%); filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 10px currentColor); animation: referral-diamond-glow 2.5s ease-in-out infinite alternate; }
-.referral-diamond svg { display: block; width: 100%; height: 100%; }
+.referral-diamond { position: absolute; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; transform: translate(-50%, -50%); pointer-events: auto; }
+.referral-diamond.has-background, .referral-diamond-preview.has-background { width: 44px; height: 40px; border: 1px solid #ffffff22; border-radius: 99px; background: #0000004d; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.referral-diamond-art { display: block; flex: none; width: 30px; height: 30px; background: currentColor; -webkit-mask: url("img/referral-diamond.svg") center / contain no-repeat; mask: url("img/referral-diamond.svg") center / contain no-repeat; filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 10px currentColor); animation: referral-diamond-glow 2.5s ease-in-out infinite alternate; }
+.referral-diamond-tooltip { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 6px 9px; border: 1px solid #ffffff22; border-radius: 8px; background: #151515; color: #fff; font: 600 12px/1.3 "Segoe UI", Arial, sans-serif; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; }
+.referral-diamond-tooltip.above { top: auto; bottom: calc(100% + 8px); }
+.referral-diamond[data-tooltip-side="left"] .referral-diamond-tooltip { left: 0; transform: none; }
+.referral-diamond[data-tooltip-side="right"] .referral-diamond-tooltip { left: auto; right: 0; transform: none; }
+.referral-diamond:hover .referral-diamond-tooltip, .referral-diamond:focus-visible .referral-diamond-tooltip { opacity: 1; visibility: visible; }
 @keyframes referral-diamond-glow { from { opacity: .7; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .referral-diamond { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .referral-diamond-art { animation: none; } }

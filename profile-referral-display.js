@@ -9,19 +9,35 @@
     container.replaceChildren();
     for (const badge of badges) {
       if (!badge || !/^#[a-f0-9]{6}$/.test(badge.color) || !Number.isInteger(badge.x) || badge.x < 0 || badge.x > 100 || !Number.isInteger(badge.y) || badge.y < 0 || badge.y > 100) continue;
+      if (typeof badge.background !== "boolean" || !Number.isSafeInteger(badge.inviteCount) || badge.inviteCount < 0) {
+        console.error("Сервер вернул неверные данные значка Diamond.");
+        continue;
+      }
       const icon = document.createElement("span");
       icon.className = "referral-diamond";
-      icon.title = "Diamond";
-      icon.setAttribute("aria-label", "Diamond");
+      icon.classList.toggle("has-background", badge.background);
+      icon.setAttribute("role", "img");
+      icon.setAttribute("tabindex", "0");
+      icon.setAttribute("aria-label", `Diamond. Приглашено: ${badge.inviteCount}`);
+      icon.dataset.tooltipSide = badge.x < 20 ? "left" : badge.x > 80 ? "right" : "center";
       if (typeof badge.id === "string" && /^[a-f0-9-]{36}$/.test(badge.id)) {
         icon.dataset.referralId = badge.id;
         icon.dataset.referralX = badge.x;
         icon.dataset.referralY = badge.y;
       }
       icon.style.color = badge.color;
-      icon.style.left = `clamp(15px, ${badge.x}%, calc(100% - 15px))`;
-      icon.style.top = `clamp(15px, ${badge.y}%, calc(100% - 15px))`;
-      icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9 7 4h10l4 5-9 11L3 9Zm0 0h18M7 4l5 16L17 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+      const margin = badge.background ? 22 : 15;
+      icon.style.left = `clamp(${margin}px, ${badge.x}%, calc(100% - ${margin}px))`;
+      icon.style.top = `clamp(${margin}px, ${badge.y}%, calc(100% - ${margin}px))`;
+      const art = document.createElement("span");
+      art.className = "referral-diamond-art";
+      art.setAttribute("aria-hidden", "true");
+      const tooltip = document.createElement("span");
+      tooltip.className = "referral-diamond-tooltip";
+      tooltip.setAttribute("aria-hidden", "true");
+      tooltip.textContent = `Приглашено: ${badge.inviteCount}`;
+      if (badge.y > 80) tooltip.classList.add("above");
+      icon.append(art, tooltip);
       container.append(icon);
     }
     window.dispatchEvent(new Event("iwtxz-referral-badges-ready"));

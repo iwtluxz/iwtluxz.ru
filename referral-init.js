@@ -6,9 +6,10 @@
   let session = 0;
   let loaded = false;
   let badges = [];
+  let inviteCount = 0;
   const pending = new Map();
   function updatePreview() {
-    document.getElementById("previewFrame")?.contentWindow?.postMessage({ type: "iwtxz-referral-preview", badges }, location.origin);
+    document.getElementById("previewFrame")?.contentWindow?.postMessage({ type: "iwtxz-referral-preview", badges: badges.map(badge => ({ ...badge, inviteCount })) }, location.origin);
   }
   const element = (tag, text, className) => {
     const node = document.createElement(tag);
@@ -27,7 +28,7 @@
     const operation = previous.catch(() => {}).then(async () => {
       if (activeSession !== session) throw new Error("Сеанс изменился. Повтори действие.");
       const next = { ...badge, ...changes };
-      await api("badge", { method: "POST", body: JSON.stringify({ id: next.id, color: next.color, visible: next.visible, x: next.x, y: next.y }) });
+      await api("badge", { method: "POST", body: JSON.stringify({ id: next.id, color: next.color, visible: next.visible, x: next.x, y: next.y, background: next.background }) });
       if (activeSession !== session) throw new Error("Сеанс изменился. Повтори действие.");
       Object.assign(badge, changes);
     });
@@ -39,7 +40,9 @@
   function badgeCard(badge) {
     const card = element("div", "", "referral-diamond-card");
     const heading = element("h4", `Diamond · ${badge.username}`);
-    const preview = element("span", "◆", "referral-diamond-preview");
+    const preview = element("span", "", "referral-diamond-preview");
+    preview.setAttribute("aria-label", "Значок Diamond");
+    preview.append(element("span", "", "referral-diamond-art"));
     const colorLabel = element("label", "Цвет свечения", "field");
     const color = document.createElement("input");
     color.type = "color";
@@ -50,9 +53,16 @@
     visible.type = "checkbox";
     visible.checked = badge.visible;
     visibleLabel.append(visible, element("span", "Показывать на странице"));
+    const backgroundLabel = element("label", "", "checkbox-field");
+    const background = document.createElement("input");
+    background.type = "checkbox";
+    background.checked = badge.background;
+    backgroundLabel.append(background, element("span", "Фон под значком"));
     const positionHint = element("p", "Чтобы переместить значок, включи его показ и нажми «Переместить блоки» в превью.", "hint");
     preview.style.color = color.value;
+    preview.classList.toggle("has-background", background.checked);
     color.addEventListener("input", () => { preview.style.color = color.value; });
+    background.addEventListener("change", () => { preview.classList.toggle("has-background", background.checked); });
     const save = element("button", "Сохранить значок", "button small");
     save.type = "button";
     const status = element("p", "", "status");
@@ -61,20 +71,21 @@
       save.disabled = true;
       notify(status, "Сохраняем…");
       try {
-        await saveBadge(badge, { color: color.value.toLowerCase(), visible: visible.checked });
+        await saveBadge(badge, { color: color.value.toLowerCase(), visible: visible.checked, background: background.checked });
         updatePreview();
         notify(status, "Значок сохранён.");
       } catch (error) {
         notify(status, error.message || "Не удалось сохранить значок.", true);
       } finally { save.disabled = false; }
     });
-    card.append(heading, preview, colorLabel, visibleLabel, positionHint, save, status);
+    card.append(heading, preview, colorLabel, visibleLabel, backgroundLabel, positionHint, save, status);
     return card;
   }
 
   function render(data) {
-    if (!/^[a-f0-9]{32}$/.test(data?.code) || !Array.isArray(data.invites) || !Array.isArray(data.badges)) throw new Error("Сервер вернул неверные данные приглашений.");
+    if (!/^[a-f0-9]{32}$/.test(data?.code) || !Array.isArray(data.invites) || !Array.isArray(data.badges) || data.badges.some(badge => typeof badge.background !== "boolean")) throw new Error("Сервер вернул неверные данные приглашений. Обнови настройки базы.");
     badges = data.badges;
+    inviteCount = data.invites.length;
     loaded = true;
     updatePreview();
     content.replaceChildren();
@@ -103,7 +114,14 @@
     for (const invite of data.invites) list.append(element("li", `@${invite.username} · ${invite.awarded ? "профиль заполнен" : "ожидаем заполнения профиля"}`));
     if (!data.invites.length) list.append(element("li", "Пока нет приглашённых."));
     const badgesTitle = element("h3", "Твои значки Diamond");
-    content.append(title, hint, link, copy, status, invitesTitle, list, badgesTitle);
+    const reward = element("div", "", "referral-reward");
+    const rewardIcon = element("span", "", "referral-diamond-preview has-background");
+    rewardIcon.setAttribute("aria-label", "Пример значка Diamond");
+    rewardIcon.append(element("span", "", "referral-diamond-art"));
+    const rewardText = element("div");
+    rewardText.append(element("h3", "Награда за приглашение"), element("p", "За каждого приглашённого ты получишь светящийся Diamond. Его цвет, фон и положение можно настроить.", "hint"));
+    reward.append(rewardIcon, rewardText);
+    content.append(title, hint, link, copy, status, reward, invitesTitle, list, badgesTitle);
     if (!data.badges.length) content.append(element("p", "Значков пока нет.", "hint"));
     for (const badge of data.badges) content.append(badgeCard(badge));
   }
@@ -140,6 +158,6 @@
       updatePreview();
       if (results.some(result => result.status === "rejected")) throw new Error("Не удалось сбросить положение некоторых значков Diamond.");
     },
-    reset() { generation += 1; session += 1; loaded = false; pending.clear(); badges = []; updatePreview(); content.replaceChildren(); }
+    reset() { generation += 1; session += 1; loaded = false; pending.clear(); badges = []; inviteCount = 0; updatePreview(); content.replaceChildren(); }
   });
 })();

@@ -829,7 +829,7 @@
     if (url.pathname === "/api/builder/referral/dashboard") return rpc("builder_referral_dashboard");
     if (url.pathname === "/api/builder/referral/badge") {
       const body = jsonBody(options);
-      return rpc("builder_referral_save_badge", { badge_id: body.id, badge_color: body.color, badge_visible: body.visible, badge_x: body.x, badge_y: body.y });
+      return rpc("builder_referral_save_badge_with_background", { badge_id: body.id, badge_color: body.color, badge_visible: body.visible, badge_x: body.x, badge_y: body.y, badge_background: body.background });
     }
     if (/^\/api\/builder\/music\/(library|import|remember|remove)$/.test(url.pathname)) return requestMusic(mode, options, assertActive);
     if (url.pathname === "/api/builder/auth/password") {

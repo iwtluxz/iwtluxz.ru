@@ -6,6 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 const setup = await readFile(new URL("../supabase/setup.sql", import.meta.url), "utf8");
 const oauth = await readFile(new URL("../supabase/migrations/20261108_account_email_and_oauth.sql", import.meta.url), "utf8");
 const referral = await readFile(new URL("../supabase/migrations/20261205_referral_diamonds.sql", import.meta.url), "utf8");
+const background = await readFile(new URL("../supabase/migrations/20261206_referral_badge_background.sql", import.meta.url), "utf8");
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 test("referrals are awarded once only after the invited profile is complete", async () => {
@@ -35,6 +36,8 @@ test("referrals are awarded once only after the invited profile is complete", as
     await db.exec(oauth);
     await db.exec(referral);
     await db.exec(referral);
+    await db.exec(background);
+    await db.exec(background);
     await addUser(1, "alice");
     const dashboard = () => db.query("select public.builder_referral_dashboard() as value");
     const code = await as("authenticated", 1, async () => (await dashboard()).rows[0].value.code);
@@ -54,14 +57,22 @@ test("referrals are awarded once only after the invited profile is complete", as
     await publish({ avatar: "https://example.test/avatar.png", description: "Updated" });
     result = await as("authenticated", 1, async () => (await dashboard()).rows[0].value);
     assert.equal(result.badges.length, 1);
+    assert.equal(result.badges[0].background, false);
     const badge = result.badges[0].id;
     await assert.rejects(as("authenticated", 3, () => db.query("select public.builder_referral_save_badge($1,$2,true,25,75)", [badge, "#aabbcc"])));
+    const saveBackground = (background) => db.query("select public.builder_referral_save_badge_with_background($1,$2,true,25,75,$3)", [badge, "#aabbcc", background]);
+    await assert.rejects(as("authenticated", 3, () => saveBackground(true)));
+    await assert.rejects(as("authenticated", 1, () => saveBackground(null)));
+    await assert.rejects(as("anon", null, () => saveBackground(true)));
+    await as("authenticated", 1, () => saveBackground(true));
+    assert.equal((await as("authenticated", 1, async () => (await dashboard()).rows[0].value)).badges[0].background, true);
     await as("authenticated", 1, () => db.query("select public.builder_referral_save_badge($1,$2,true,25,75)", [badge, "#aabbcc"]));
     await db.query("insert into public.profile_published(username,user_id,settings) values('alice',$1,'{}')", [id(1)]);
     const visible = await as("anon", null, async () => (await db.query("select public.builder_referral_public_badges('alice') as value")).rows[0].value);
-    assert.deepEqual(visible, [{ color: "#aabbcc", x: 25, y: 75 }]);
+    assert.deepEqual(visible, [{ color: "#aabbcc", x: 25, y: 75, background: true, inviteCount: 3 }]);
     await assert.rejects(as("anon", null, () => dashboard()));
     await db.query("delete from auth.users where id=$1", [id(2)]);
     assert.equal((await as("authenticated", 1, async () => (await dashboard()).rows[0].value)).badges.length, 1);
+    assert.equal((await as("anon", null, async () => (await db.query("select public.builder_referral_public_badges('alice') as value")).rows[0].value))[0].inviteCount, 2);
   } finally { await db.close(); }
 });
