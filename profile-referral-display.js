@@ -20,10 +20,10 @@
       icon.setAttribute("tabindex", "0");
       icon.setAttribute("aria-label", `Diamond, уровень ${badge.level}. Приглашено: ${badge.inviteCount}`);
       icon.dataset.tooltipSide = badge.x < 20 ? "left" : badge.x > 80 ? "right" : "center";
+      icon.dataset.referralX = badge.x;
+      icon.dataset.referralY = badge.y;
       if (typeof badge.id === "string" && /^[a-f0-9-]{36}$/.test(badge.id)) {
         icon.dataset.referralId = badge.id;
-        icon.dataset.referralX = badge.x;
-        icon.dataset.referralY = badge.y;
       }
       icon.style.color = badge.color;
       const margin = badge.background ? 22 : 15;

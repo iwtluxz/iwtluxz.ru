@@ -12,6 +12,8 @@
 .iwtxz-layout-editing .iwtxz-cursor { display: none !important; }
 .iwtxz-layout-editing, .iwtxz-layout-editing * { cursor: auto !important; }
 .iwtxz-layout-editing .iwtxz-layout-draggable, .iwtxz-layout-editing .iwtxz-layout-draggable * { cursor: grab !important; }
+.iwtxz-layout-overflow .music-player, .iwtxz-layout-overflow .track-card, .iwtxz-layout-overflow .service-player, .iwtxz-layout-overflow .music-volume, .iwtxz-layout-overflow .entry-volume, .iwtxz-layout-overflow .iwtxz-profile-views, .iwtxz-layout-overflow .referral-diamonds { position: absolute !important; }
+.iwtxz-layout-spacer { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
 .iwtxz-profile-views {
   position:fixed;z-index:6;left:max(16px, env(safe-area-inset-left));
   top:var(--views-dock-top, auto);bottom:var(--views-dock-bottom, max(30px, env(safe-area-inset-bottom)));

@@ -10,10 +10,10 @@ function nodeFixture(box={left:100,top:100,width:200,height:50}){
 }
 function fixture(preview=true,nameNode=null,viewNode=null,diamonds=[]){
   const listeners=new Map(),messages=[],classes=new Set(),frames=new Map(),timers=new Map(),created=[];let sequence=0,resizeCallback,motionCallback;
-  const body={classList:{toggle(name,on){on?classes.add(name):classes.delete(name);},contains:name=>classes.has(name),remove(...names){names.forEach(name=>classes.delete(name));}},append(...nodes){created.push(...nodes);}};
+  const body={classList:{add(...names){names.forEach(name=>classes.add(name));},toggle(name,on){on?classes.add(name):classes.delete(name);},contains:name=>classes.has(name),remove(...names){names.forEach(name=>classes.delete(name));}},append(...nodes){created.push(...nodes);}};
   const window={parent:preview?{postMessage:(data,origin)=>messages.push({...data,origin})}:null};if(!preview)window.parent=window;
   const addEventListener=(name,fn)=>{listeners.set(name,[...(listeners.get(name)||[]),fn]);};
-  const document={title:'Original | iwtxz',body,hidden:false,addEventListener,querySelector:selector=>selector.includes('#profileName')?nameNode:selector==='.iwtxz-profile-views'?viewNode:null,querySelectorAll:selector=>selector==='.referral-diamond[data-referral-id]'?diamonds:[],createElement:()=>nodeFixture().node};
+  const document={title:'Original | iwtxz',body,hidden:false,addEventListener,querySelector:selector=>selector.includes('#profileName')?nameNode:selector==='.iwtxz-profile-views'?viewNode:null,querySelectorAll:selector=>selector==='.referral-diamond[data-referral-x][data-referral-y]'?diamonds:[],createElement:()=>nodeFixture().node};
   const motion={matches:false,addEventListener:(name,callback)=>{motionCallback=callback;}};
   const context=vm.createContext({window,document,location:{search:preview?'?preview=1':'',origin:'https://iwtxz.su'},innerWidth:800,innerHeight:600,getComputedStyle:()=>({zoom:'1'}),URLSearchParams,AbortController,MutationObserver:class{observe(){}disconnect(){}},ResizeObserver:class{constructor(callback){resizeCallback=callback;}observe(){}unobserve(){}disconnect(){}},matchMedia:()=>motion,addEventListener,requestAnimationFrame:callback=>{frames.set(++sequence,callback);return sequence;},cancelAnimationFrame:id=>frames.delete(id),setTimeout:callback=>{timers.set(++sequence,callback);return sequence;},clearTimeout:id=>timers.delete(id)});
   vm.runInContext(source,context);
@@ -94,6 +94,69 @@ test('a delayed editor echo cannot overwrite an in-progress pointer drag',()=>{
   layout.apply(site);page.flush();page.emit('pointerup',event);
   const changed=page.messages.findLast(message=>message.type==='iwtxz-layout-change');
   assert.equal(changed.positions.name.x,10);assert.equal(changed.positions.name.y,6.667);layout.dispose();
+});
+
+test('colliding blocks are separated without changing saved positions and restore when there is room',()=>{
+  const name=nodeFixture({left:300,top:200,width:180,height:60}),views=nodeFixture({left:300,top:200,width:180,height:60});
+  const page=fixture(false,name.node,views.node),layout=page.api.create();
+  const site={layoutVersion:2,objectPositions:{name:{x:0,y:0},views:{x:0,y:0}}};
+  layout.apply(site);page.flush();
+  const a=name.node.getBoundingClientRect(),b=views.node.getBoundingClientRect();
+  assert.ok(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top);
+  assert.equal(JSON.stringify(site.objectPositions),'{"name":{"x":0,"y":0},"views":{"x":0,"y":0}}');
+  layout.apply({layoutVersion:2,objectPositions:{name:{x:-20,y:0},views:{x:20,y:0}}});page.flush();
+  assert.equal(name.node.getBoundingClientRect().left+90,200);
+  assert.equal(views.node.getBoundingClientRect().left+90,600);
+  layout.dispose();
+});
+
+test('collision adjustment stays stable when a dragged block is released',()=>{
+  const name=nodeFixture({left:310,top:270,width:180,height:60}),views=nodeFixture({left:310,top:270,width:180,height:60});
+  const page=fixture(true,name.node,views.node),layout=page.api.create();
+  layout.apply({owner:'alice',layoutVersion:2,objectPositions:{name:{x:0,y:0},views:{x:0,y:0}}});page.flush();
+  layout.setEditing(true);layout.setGrid({snap:false});
+  const start=views.node.getBoundingClientRect(),event={target:views.node,pointerId:1,button:0,preventDefault(){},stopPropagation(){}};
+  page.emit('pointerdown',{...event,clientX:start.left+90,clientY:start.top+30});
+  page.emit('pointermove',{...event,clientX:400,clientY:300});page.flush();
+  const during=views.node.getBoundingClientRect();
+  page.emit('pointerup',event);page.flush();
+  const after=views.node.getBoundingClientRect();
+  assert.ok(Math.abs(during.left-after.left)<1&&Math.abs(during.top-after.top)<1);
+  layout.dispose();
+});
+
+test('overflow allows scrolling and dragging with document-relative coordinates',()=>{
+  const name=nodeFixture({left:10,top:10,width:300,height:130}),views=nodeFixture({left:10,top:10,width:300,height:130});
+  const page=fixture(true,name.node,views.node),layout=page.api.create();
+  page.resize(320,180);layout.apply({owner:'alice',layoutVersion:2,objectPositions:{name:{x:0,y:-20},views:{x:0,y:20}}});
+  page.flush();page.flush();
+  assert.equal(page.classes.has('iwtxz-layout-overflow'),true);
+  const a=name.node.getBoundingClientRect(),b=views.node.getBoundingClientRect();
+  assert.ok(a.bottom<=b.top||b.bottom<=a.top);
+  assert.ok(Number.parseFloat(page.created.at(-1).style.top)>180);
+  layout.setEditing(true);layout.setGrid({snap:false});
+  page.window.scrollY=100;name.box.top-=100;views.box.top-=100;
+  const before=views.node.getBoundingClientRect(),event={target:views.node,pointerId:1,button:0,preventDefault(){},stopPropagation(){}};
+  page.emit('pointerdown',{...event,clientX:before.left+150,clientY:before.top+65});
+  page.emit('pointermove',{...event,clientX:before.left+150,clientY:before.top+85});page.flush();
+  const during=views.node.getBoundingClientRect();
+  page.emit('pointerup',event);
+  const changed=page.messages.findLast(message=>message.type==='iwtxz-layout-change');
+  assert.ok(Math.abs((during.top-before.top)-20)<1,`before=${before.top}, during=${during.top}, translate=${views.values.get('translate')}, saved=${JSON.stringify(changed)}`);
+  assert.ok(changed.positions.views.y>-40&&changed.positions.views.y<=40);
+  layout.dispose();
+});
+
+test('a public Diamond without an editor ID is included in collision avoidance',()=>{
+  const name=nodeFixture({left:310,top:270,width:180,height:60}),diamond=nodeFixture({left:385,top:285,width:30,height:30});
+  Object.assign(diamond.node.dataset,{referralX:'50',referralY:'50'});
+  const page=fixture(false,name.node,null,[diamond.node]),layout=page.api.create();
+  layout.apply({layoutVersion:2,objectPositions:{name:{x:0,y:0}}});page.flush();
+  const a=name.node.getBoundingClientRect(),b=diamond.node.getBoundingClientRect();
+  assert.ok(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top);
+  assert.equal(diamond.node.dataset.layoutBlock,undefined);
+  assert.equal(page.messages.length,0);
+  layout.dispose();
 });
 
 test('each Diamond is draggable in the block editor and saves its own position',()=>{
