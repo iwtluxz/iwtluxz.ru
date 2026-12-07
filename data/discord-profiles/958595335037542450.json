@@ -16,12 +16,7 @@
   "primaryGuild": null,
   "avatarDecoration": null,
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
-  "status": "dnd",
-  "activity": {
-    "type": 2,
-    "name": "Dotify",
-    "details": "больше, чем творчество",
-    "state": "CUPSIZE"
-  },
-  "updatedAt": 1796589962838
+  "status": "offline",
+  "activity": null,
+  "updatedAt": 1796609106286
 }
