@@ -5,7 +5,7 @@ body:not(.auth-locked) {
   --text: #f3f3f1;
   --muted: #a3a3a3;
   background: radial-gradient(ellipse at 50% -25%, #292929, transparent 55%), #090909;
-  font-family: "Library Manrope", "Segoe UI", sans-serif;
+  font-family: "Minecraft Editor", "Trebuchet MS", sans-serif;
 }
 body:not(.auth-locked) .topbar {
   min-height: 76px;
@@ -13,7 +13,7 @@ body:not(.auth-locked) .topbar {
   border-color: #ffffff1a;
   background: #0a0a0aeb;
 }
-body:not(.auth-locked) .brand { font-size: 23px; font-weight: 800; letter-spacing: -.08em; }
+body:not(.auth-locked) .brand { font-size: 23px; font-weight: 800; letter-spacing: normal; }
 body:not(.auth-locked) .brand::after { content: "✳"; margin-left: 9px; color: #aaa; font-size: 12px; }
 body:not(.auth-locked) .top-ranking-link { margin-left: 12px; }
 body:not(.auth-locked) .workspace { gap: 20px; padding: 30px clamp(16px, 2.5vw, 40px) 48px; }
@@ -31,19 +31,27 @@ body:not(.auth-locked) .nav-button.active::before { left: 0; top: 12px; bottom: 
 body:not(.auth-locked) .panel-heading { padding: 28px 28px 24px; }
 body:not(.auth-locked) .cabinet-eyebrow { display: block; margin-bottom: 9px; color: #8d8d8d; font-size: 9px; font-weight: 800; letter-spacing: .16em; }
 body:not(.auth-locked) .cabinet-eyebrow::before { content: "✳"; margin-right: 8px; color: #f1f1f1; }
-body:not(.auth-locked) .panel-heading h1 { font-size: 28px; font-weight: 800; letter-spacing: -.05em; }
+body:not(.auth-locked) .panel-heading h1 { font-size: 28px; font-weight: 800; letter-spacing: normal; }
 body:not(.auth-locked) .draft-state { padding: 6px 10px; border: 1px solid #ffffff20; border-radius: 999px; color: #b5b5b5; font-size: 10px; }
 body:not(.auth-locked) .draft-state.unsaved { border-color: #ffffff80; color: #fff; }
-body:not(.auth-locked) .editor-mode,
+body:not(.auth-locked) .settings-search,
 body:not(.auth-locked) .page-address,
 body:not(.auth-locked) .published-banner,
 body:not(.auth-locked) .layout-toolbar { border-color: #ffffff16; background: #ffffff04; }
-body:not(.auth-locked) .editor-mode-switch,
-body:not(.auth-locked) .auth-tabs { border-color: #ffffff1b; border-radius: 999px; background: #090909; }
-body:not(.auth-locked) .editor-mode-switch button { border-radius: 999px; }
+body:not(.auth-locked) .settings-search { position: relative; padding: 18px 26px; border-bottom: 1px solid #ffffff16; }
+body:not(.auth-locked) .settings-search label { display: block; margin-bottom: 8px; font-size: 11px; }
+body:not(.auth-locked) .settings-search .hint { margin: 8px 0 0; }
+body:not(.auth-locked) .settings-search .hint:empty { display: none; }
+body:not(.auth-locked) .settings-search-results { display: grid; gap: 5px; max-height: 300px; margin-top: 10px; overflow-y: auto; }
+body:not(.auth-locked) .settings-search-results button { padding: 10px 12px; border: 1px solid #ffffff20; border-radius: 10px; background: #151515; text-align: left; }
+body:not(.auth-locked) .settings-search-results button:hover { border-color: #ffffff80; background: #222; }
+body:not(.auth-locked) .settings-search-results small { display: block; margin-top: 4px; color: #aaa; }
+body:not(.auth-locked) .profile-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+body:not(.auth-locked) .profile-tabs button { padding: 9px 12px; border: 1px solid #ffffff20; border-radius: 999px; background: #111; color: #aaa; font-size: 10px; }
+body:not(.auth-locked) .profile-tabs button[aria-pressed="true"] { border-color: #eee; background: #eee; color: #111; }
 body:not(.auth-locked) .settings-section { padding: 26px 26px 8px; }
 body:not(.auth-locked) .section-head { align-items: center; padding-bottom: 20px; border-image: none; border-color: #ffffff18; }
-body:not(.auth-locked) .section-head h2 { font-size: 19px; font-weight: 800; letter-spacing: -.03em; }
+body:not(.auth-locked) .section-head h2 { font-size: 19px; font-weight: 800; letter-spacing: normal; }
 body:not(.auth-locked) .section-description { color: #999; }
 body:not(.auth-locked) .section-icon { width: 42px; height: 42px; flex-basis: 42px; border-color: #ffffff1b; border-radius: 14px; background: #202020; }
 body:not(.auth-locked) .settings-group,
@@ -93,7 +101,7 @@ body:not(.auth-locked) .preview-heading h2 { font-size: 13px; font-weight: 800; 
 body:not(.auth-locked) .preview-badge { color: #aaa; }
 body:not(.auth-locked) .editor-actions { padding: 22px 26px; border-color: #ffffff1a; }
 body:not(.auth-locked) .site-chrome-button { border-radius: 12px; color: #ccc; background: #171717; }
-body:not(.auth-locked) .iwtxz-site-chrome { font-family: "Library Manrope", "Segoe UI", sans-serif; }
+body:not(.auth-locked) .iwtxz-site-chrome { font-family: "Minecraft Editor", "Trebuchet MS", sans-serif; }
 body:not(.auth-locked).iwtxz-winter .sidebar,
 body:not(.auth-locked).iwtxz-winter .sidebar .nav-button { background-color: transparent; }
 body:not(.auth-locked).iwtxz-winter .sidebar .nav-button.active { background: #292929; }

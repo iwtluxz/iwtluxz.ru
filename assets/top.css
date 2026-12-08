@@ -1,4 +1,4 @@
-@font-face { font-family: "Winter Sans"; src: url("../font/library/manrope.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Winter Sans"; src: url("../font/minecraft.ttf") format("truetype"); font-display: swap; }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% -30%, #272727, transparent 55%), #090909; color: #f3f3f1; font: 14px/1.6 "Winter Sans", "Segoe UI", sans-serif; }
 body::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: url("../img/winter-pattern.svg") repeat; opacity: .35; }
@@ -7,11 +7,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid #fff; outline-offset:
 .top-header { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 74px; padding: 18px clamp(20px, 5vw, 72px); border-bottom: 1px solid #ffffff1a; background: #0a0a0ae8; }
 .top-header > a:last-child { padding: 10px 15px; border: 1px solid #ffffff26; border-radius: 999px; color: #ccc; font-size: 12px; }
 .top-header > a:last-child:hover { background: #ffffff10; color: #fff; }
-.brand { font-size: 21px; font-weight: 800; letter-spacing: -.08em; }
+.brand { font-size: 21px; font-weight: 800; letter-spacing: normal; }
 .brand::after { content: "✳"; margin-left: 9px; color: #a7a7a7; font-size: 12px; }
 .top-main { position: relative; width: min(760px, calc(100% - 36px)); margin: 0 auto; padding: clamp(52px, 8vw, 105px) 0 80px; }
 .eyebrow { color: #aaa; font-size: 10px; font-weight: 700; letter-spacing: .16em; }
-h1 { margin: 16px 0 12px; font-size: clamp(36px, 6vw, 60px); line-height: 1.08; letter-spacing: -.06em; }
+h1 { margin: 16px 0 12px; font-size: clamp(36px, 6vw, 60px); line-height: 1.08; letter-spacing: normal; }
 .top-intro { max-width: 500px; color: #aaa; line-height: 1.8; }
 .top-tabs { display: inline-flex; gap: 4px; padding: 5px; margin-top: 24px; border: 1px solid #ffffff20; border-radius: 999px; background: #111; }
 .top-tabs button { border: 0; border-radius: 999px; padding: 10px 22px; background: transparent; color: #aaa; font: inherit; font-size: 12px; cursor: pointer; }

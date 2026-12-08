@@ -26,9 +26,10 @@ class Element {
   replaceChildren(...children) { this.children = children; }
   fire(type, event = { preventDefault() {} }) { return this.listeners.get(type)?.(event); }
   click() { return this.fire("click"); }
+  focus() { this.focused = true; }
 }
 
-function loadBuilder(request, query = "", missingIds = [], staleBadgePicker = false, storage = new Map(), music = null, upload = null, fontCards = []) {
+function loadBuilder(request, query = "", missingIds = [], staleBadgePicker = false, storage = new Map(), music = null, upload = null, fontCards = [], searchControls = []) {
   const elements = new Map([...markup.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, new Element()]));
   for(const id of missingIds)elements.delete(id);
   const loginTab = new Element(), signupTab = new Element();
@@ -39,11 +40,13 @@ function loadBuilder(request, query = "", missingIds = [], staleBadgePicker = fa
   const uploadKey=upload?.key || "avatar";
   const uploadInput=elements.get(uploadKey+"File"), uploadNote=new Element();
   const fontNote = new Element();
+  const profileGroups = ["avatar", "identity", "stats", "page"].map(name => { const element = new Element(); element.dataset.profileGroup = name; return element; });
+  const profileTabs = ["avatar", "identity", "stats", "page"].map(name => { const element = new Element("button"); element.dataset.profileTab = name; return element; });
   if(upload){uploadInput.dataset.upload=uploadKey;uploadInput.files=[upload.file];uploadNote.dataset.fileNote=uploadKey;}
   const body = new Element(); body.classList.add("auth-locked");
-  const document = { body,
+  const document = { body, createElement: tag => new Element(tag),
     querySelector(selector) { return selector === '[data-auth-mode="login"]' ? loginTab : selector === '[data-auth-mode="signup"]' ? signupTab : upload && selector === `[data-file-note="${uploadKey}"]` ? uploadNote : selector === '[data-file-note="customFont"]' ? fontNote : elements.get(selector.slice(1)); },
-    querySelectorAll(selector) { return selector === "[data-auth-mode]" ? [loginTab, signupTab] : selector === "#authForm button, [data-auth-mode]" ? buttons : selector === "[data-library-font]" ? fontCards : upload && selector === "[data-upload]" ? [uploadInput] : upload && selector === "[data-file-note]" ? [uploadNote] : []; } };
+    querySelectorAll(selector) { return selector === "[data-auth-mode]" ? [loginTab, signupTab] : selector === "#authForm button, [data-auth-mode]" ? buttons : selector === "[data-library-font]" ? fontCards : selector === "[data-profile-group]" ? profileGroups : selector === "[data-profile-tab]" ? profileTabs : selector.startsWith(".settings-section input,") ? searchControls : upload && selector === "[data-upload]" ? [uploadInput] : upload && selector === "[data-file-note]" ? [uploadNote] : []; } };
   const location = new URL("https://example.test/" + query);
   const navigations=[];location.replace=url=>navigations.push(url);
   const window = { location, addEventListener() {}, localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) }, IwtxzBackend: { isConfigured: () => true, request } };
@@ -55,7 +58,7 @@ function loadBuilder(request, query = "", missingIds = [], staleBadgePicker = fa
     setTimeout(fn, ms) { const timer = setTimeout(fn, ms >= 5000 ? 20 : ms); timers.add(timer); return timer; }, clearTimeout });
   vm.runInContext(featuresSource, context);
   vm.runInContext(source, context);
-  return { elements, body, buttons, navigations, previewMessages, close() { for (const timer of timers) clearTimeout(timer); }, async submit() {
+  return { elements, body, buttons, profileGroups, profileTabs, navigations, previewMessages, close() { for (const timer of timers) clearTimeout(timer); }, async submit() {
     elements.get("username").value = "alice"; elements.get("password").value = "Test-password-123!";
     await elements.get("authForm").fire("submit");
   } };
@@ -287,18 +290,18 @@ test("login and generic profile templates do not preload the 4 MB default avatar
 });
 
 test("cached markup missing new controls is refreshed before starting authentication",()=>{
-  for (const id of ["profileScale", "editorModeAdvanced", "nicknameGradientFlow", "descriptionColor", "showProfileViews", "discordBadgeLimit", "timeTheme", "musicReactive", "musicGlowColor", "showProfileLevel", "profileLevelColor", "fontSearch"]) {
+  for (const id of ["profileScale", "settingsSearch", "settingsSearchResults", "nicknameGradientFlow", "descriptionColor", "showProfileViews", "discordBadgeLimit", "timeTheme", "musicReactive", "musicGlowColor", "showProfileLevel", "profileLevelColor", "fontSearch"]) {
     let calls=0;const ui=loadBuilder(()=>{calls++;return Promise.resolve({});},'', [id]);
-    try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-profile-colors');}finally{ui.close();}
+    try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-settings-search');}finally{ui.close();}
   }
 });
 
 test('a cached restricted badge picker refreshes before authentication instead of breaking free selection',()=>{
   let calls=0;const ui=loadBuilder(()=>{calls++;return Promise.resolve({});},'',[],true);
-  try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-profile-colors');}finally{ui.close();}
+  try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-settings-search');}finally{ui.close();}
 });
 
-test("editor modes preserve hidden settings and remember the selected mode", async () => {
+test("profile tabs preserve settings and keep grid preferences available", async () => {
   const storage = new Map([["iwtxz:layout-grid", JSON.stringify({ visible: true, snap: true })]]);
   let submitted;
   const ui = loadBuilder(async (path, options) => {
@@ -308,32 +311,58 @@ test("editor modes preserve hidden settings and remember the selected mode", asy
   }, "", [], false, storage);
   try {
     await ui.submit();
-    assert.equal(ui.body.classList.contains("editor-simple"), true);
-    assert.equal(ui.previewMessages.filter(message => message.type === "iwtxz-layout-grid").at(-1).grid.visible, false);
-    ui.elements.get("editorModeAdvanced").click();
-    assert.equal(ui.body.classList.contains("editor-simple"), false);
-    assert.equal(ui.elements.get("editorModeAdvanced").attributes.get("aria-pressed"), "true");
     assert.equal(ui.previewMessages.filter(message => message.type === "iwtxz-layout-grid").at(-1).grid.visible, true);
-    ui.elements.get("editorModeSimple").click();
+    ui.profileTabs[1].click();
+    assert.equal(ui.profileTabs[1].attributes.get("aria-pressed"), "true");
+    assert.equal(ui.profileGroups[0].hidden, true);
+    assert.equal(ui.profileGroups[1].hidden, false);
     assert.equal(ui.elements.get("nicknameSize").value, 41);
     assert.equal(ui.elements.get("typewriterSpeed").value, 123);
     await ui.elements.get("saveButton").fire("click");
     assert.equal(submitted.nicknameSize, 41);
     assert.equal(submitted.typewriterSpeed, 123);
-    ui.elements.get("editorModeAdvanced").click();
-    const reopened = loadBuilder(path => Promise.resolve(response(path)), "", [], false, storage);
-    try { assert.equal(reopened.body.classList.contains("editor-simple"), false); }
-    finally { reopened.close(); }
   } finally { ui.close(); }
 });
 
-test("editor mode remains usable and reports unavailable browser storage", () => {
-  const storage = { get() { throw new Error("blocked"); }, set() { throw new Error("blocked"); } };
-  const ui = loadBuilder(path => Promise.resolve(response(path)), "", [], false, storage);
+test("settings search finds controls across tabs and opens the matching profile group", () => {
+  const section = { dataset: { settingsSection: "profile" }, querySelector: () => ({ textContent: "Профиль" }) };
+  const group = { dataset: { profileGroup: "identity" }, querySelector: () => ({ textContent: "Ник" }) };
+  const label = { childNodes: [{ nodeType: 3, textContent: "Размер ника" }] };
+  const control = {
+    type: "number", parentElement: null,
+    closest(selector) { return selector === "[data-settings-section]" ? section : selector === "[data-profile-group]" || selector === ".settings-group" ? group : selector === "label" ? label : null; },
+    getAttribute() { return null; }, scrollIntoView() {}, focus() { this.focused = true; }
+  };
+  const ui = loadBuilder(path => Promise.resolve(response(path)), "", [], false, new Map(), null, null, [], [control]);
   try {
-    ui.elements.get("editorModeAdvanced").click();
-    assert.equal(ui.body.classList.contains("editor-simple"), false);
-    assert.match(ui.elements.get("editorModeHint").textContent, /хранилище браузера недоступно/);
+    ui.elements.get("settingsSearch").value = "РАЗМЕР ник";
+    ui.elements.get("settingsSearch").fire("input");
+    assert.equal(ui.elements.get("settingsSearchResults").children.length, 1);
+    ui.elements.get("settingsSearchResults").children[0].click();
+    assert.equal(ui.profileGroups[1].hidden, false);
+    assert.equal(control.focused, true);
+    ui.elements.get("settingsSearch").value = "неизвестное";
+    ui.elements.get("settingsSearch").fire("input");
+    assert.match(ui.elements.get("settingsSearchStatus").textContent, /не найдены/);
+    ui.elements.get("settingsSearch").value = "";
+    ui.elements.get("settingsSearch").fire("input");
+    assert.equal(ui.elements.get("settingsSearchResults").hidden, true);
+  } finally { ui.close(); }
+});
+
+test("validation opens the profile tab containing the missing required field", async () => {
+  const ui = loadBuilder(path => Promise.resolve(response(path)));
+  try {
+    await ui.submit();
+    ui.elements.get("nickname").value = "";
+    await ui.elements.get("saveButton").fire("click");
+    assert.equal(ui.profileGroups[1].hidden, false);
+    assert.equal(ui.elements.get("nickname").focused, true);
+    ui.elements.get("nickname").value = "Alice";
+    ui.elements.get("title").value = "";
+    await ui.elements.get("saveButton").fire("click");
+    assert.equal(ui.profileGroups[3].hidden, false);
+    assert.equal(ui.elements.get("title").focused, true);
   } finally { ui.close(); }
 });
 

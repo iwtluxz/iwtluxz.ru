@@ -3,8 +3,8 @@
   const $ = (selector) => document.querySelector(selector);
   const all = (selector) => [...document.querySelectorAll(selector)];
   // A cached HTML page can request a newer script after a deployment.
-  const uiVersion = "20261208-profile-colors";
-  if (["accountLevel", "timeTheme", "musicReactive", "musicGlowColor", "showProfileLevel", "profileLevelColor", "fontSearch", "fontLibrary", "fontSearchCount", "descriptionGradient", "descriptionGradientAnimated", "descriptionGradientStart", "descriptionGradientEnd", "descriptionGradientAngle", "descriptionGradientSpeed", "profileViewsStyle", "profileViewsSize", "profileViewsColor", "editorModeSimple", "editorModeAdvanced", "editorModeHint", "effectIntensity", "backgroundEffect", "avatarFit", "ownMusicFiles", "discordDecorationHint", "profileScale", "nicknameSize", "discordShowCopyHint", "descriptionSize", "cursorSize", "typewriterText", "layoutEdit", "descriptionAnimation", "previewViewport", "previewStage", "previewCanvas", "previewZoom", "nicknameGradientFlow", "descriptionColor", "descriptionColorEnabled", "showProfileViews", "discordBadgeLimit"].some(id => !$("#"+id)) || (document.head && typeof window.IwtxzDiscordBadgePicker?.readSelected!=='function') || document.querySelector('script[src*="halloween.js"]')) {
+  const uiVersion = "20261208-settings-search";
+  if (["accountLevel", "timeTheme", "musicReactive", "musicGlowColor", "showProfileLevel", "profileLevelColor", "fontSearch", "fontLibrary", "fontSearchCount", "descriptionGradient", "descriptionGradientAnimated", "descriptionGradientStart", "descriptionGradientEnd", "descriptionGradientAngle", "descriptionGradientSpeed", "profileViewsStyle", "profileViewsSize", "profileViewsColor", "settingsSearch", "settingsSearchResults", "settingsSearchStatus", "effectIntensity", "backgroundEffect", "avatarFit", "ownMusicFiles", "discordDecorationHint", "profileScale", "nicknameSize", "discordShowCopyHint", "descriptionSize", "cursorSize", "typewriterText", "layoutEdit", "descriptionAnimation", "previewViewport", "previewStage", "previewCanvas", "previewZoom", "nicknameGradientFlow", "descriptionColor", "descriptionColorEnabled", "showProfileViews", "discordBadgeLimit"].some(id => !$("#"+id)) || (document.head && typeof window.IwtxzDiscordBadgePicker?.readSelected!=='function') || document.querySelector('script[src*="halloween.js"]')) {
     const fresh = new URL(location.href);
     if (fresh.searchParams.get("_ui") !== uiVersion) { fresh.searchParams.set("_ui",uiVersion);location.replace(fresh.href); }
     else if ($("#authStatus")) $("#authStatus").textContent="Не удалось обновить интерфейс. Обнови страницу с очисткой кеша.";
@@ -121,15 +121,12 @@
     }
   });
   let layoutEditing = false;
-  let editorMode = "simple", modeStorageAvailable = true;
-  try { if (window.localStorage.getItem("iwtxz:editor-mode") === "advanced") editorMode = "advanced"; }
-  catch { modeStorageAvailable = false; }
   const positionKeys=['avatar','name','description','socials','discord','player','views'];
   let selectedLayoutBlock='',previewExpanded=false,previewMetrics=null;
   const gridDefaults={visible:false,step:24,snap:true,centerLines:true,color:'#ffffff',opacity:15};
   let gridSettings={...gridDefaults};
   try{const stored=JSON.parse(window.localStorage?.getItem('iwtxz:layout-grid')||'{}');gridSettings={...gridSettings,...stored};}catch{}
-  function sendGrid(){previewFrame.contentWindow?.postMessage({type:'iwtxz-layout-grid',grid:editorMode==='simple'?{...gridSettings,visible:false,snap:false}:gridSettings},location.origin);}
+  function sendGrid(){previewFrame.contentWindow?.postMessage({type:'iwtxz-layout-grid',grid:gridSettings},location.origin);}
   function updateGrid(){
     gridSettings={visible:$('#layoutGridVisible').checked,snap:$('#layoutGridSnap').checked,centerLines:$('#layoutCenterLines').checked,step:Math.min(80,Math.max(8,Number($('#layoutGridStep').value)||24)),color:/^#[a-f0-9]{6}$/i.test($('#layoutGridColor').value)?$('#layoutGridColor').value:'#ffffff',opacity:Math.min(60,Math.max(5,Number($('#layoutGridOpacity').value)||15))};
     try{window.localStorage?.setItem('iwtxz:layout-grid',JSON.stringify(gridSettings));}catch{}sendGrid();
@@ -179,21 +176,7 @@
     if(layoutEditing&&window.IwtxzReferralPanel)void window.IwtxzReferralPanel.ensure().then(ok=>{if(!ok&&layoutEditing)$('#layoutHint').textContent='Не удалось загрузить значки Diamond. Открой вкладку «Реферальная система» и повтори попытку.';});
     sendGrid();
   }
-  function setEditorMode(mode, remember = true) {
-    editorMode = mode === "advanced" ? "advanced" : "simple";
-    document.body.classList.toggle("editor-simple", editorMode === "simple");
-    $("#editorModeSimple").setAttribute("aria-pressed", String(editorMode === "simple"));
-    $("#editorModeAdvanced").setAttribute("aria-pressed", String(editorMode === "advanced"));
-    if (remember) {
-      try { window.localStorage.setItem("iwtxz:editor-mode", editorMode); modeStorageAvailable = true; }
-      catch { modeStorageAvailable = false; }
-    }
-    $("#editorModeHint").textContent = modeStorageAvailable ? "" : "Режим не сохранён: хранилище браузера недоступно.";
-    sendGrid();
-  }
-  $("#editorModeSimple").addEventListener("click", () => setEditorMode("simple"));
-  $("#editorModeAdvanced").addEventListener("click", () => setEditorMode("advanced"));
-  setEditorMode(editorMode, false);
+  sendGrid();
   let previewVisible = true;
   function sendPreviewVisibility() {
     previewFrame.contentWindow?.postMessage({type:"iwtxz-preview-visibility",visible:previewVisible&&!document.hidden},location.origin);
@@ -508,6 +491,12 @@
     if((busy||!accountReady)&&layoutEditing)setLayoutEditing(false);
   }
 
+  function setProfileTab(name) {
+    all("[data-profile-group]").forEach(group => { group.hidden = group.dataset.profileGroup !== name; });
+    all("[data-profile-tab]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.profileTab === name)));
+  }
+  all("[data-profile-tab]").forEach(button => button.addEventListener("click", () => setProfileTab(button.dataset.profileTab)));
+
   function setSection(name) {
     if(name==='security') void authUi?.refreshAccount();
     if (name === "referral" && accountReady) void window.IwtxzReferralPanel?.open();
@@ -527,6 +516,59 @@
     if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? "auto" : "smooth" });
   }
 
+  function searchSettings() {
+    const normalize = value => value.toLocaleLowerCase("ru-RU").replaceAll("ё", "е").replaceAll("дискорд", "discord");
+    const query = normalize($("#settingsSearch").value.trim());
+    const results = $("#settingsSearchResults");
+    results.replaceChildren();
+    results.hidden = !query;
+    $("#settingsSearchStatus").textContent = "";
+    if (!query) return;
+    const words = query.split(/\s+/);
+    const controls = all(".settings-section input, .settings-section select, .settings-section textarea, #discordSettingsDialog input, #discordSettingsDialog select, #discordSettingsDialog textarea, .layout-grid-settings input");
+    let count = 0;
+    for (const control of controls) {
+      if (control.type === "hidden") continue;
+      const dialog = control.closest("#discordSettingsDialog");
+      const section = control.closest("[data-settings-section]");
+      const preview = control.closest(".layout-grid-settings");
+      if (!section && !dialog && !preview) continue;
+      const sectionName = dialog ? "links" : preview ? "profile" : section.dataset.settingsSection;
+      const sectionTitle = dialog ? "Соцсети · Discord" : preview ? "Превью · Сетка и выравнивание" : section.querySelector(".section-head h2")?.textContent.trim();
+      const label = control.closest("label") || (control.id && document.querySelector(`label[for="${control.id}"]`));
+      const labelText = label ? [...label.childNodes].map(node => node.nodeType === 3 ? node.textContent : node.nodeType === 1 && node.tagName === "SPAN" && !node.classList.contains("hint") && !node.classList.contains("switch-track") ? node.textContent : "").join(" ").replace(/\s+/g, " ").trim() : "";
+      const group = control.closest(".settings-group");
+      const groupTitle = group?.querySelector("h3, summary strong")?.textContent.trim() || "";
+      const title = control.getAttribute("aria-label") || labelText || control.getAttribute("placeholder");
+      if (!title) continue;
+      const text = normalize(`${title} ${groupTitle} ${sectionTitle}`);
+      if (!words.every(word => text.includes(word))) continue;
+      count++;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = title;
+      const context = document.createElement("small");
+      context.textContent = [sectionTitle, groupTitle].filter(Boolean).join(" · ");
+      button.append(context);
+      button.addEventListener("click", () => {
+        setSection(sectionName);
+        const profileGroup = control.closest("[data-profile-group]");
+        if (profileGroup) setProfileTab(profileGroup.dataset.profileGroup);
+        for (let parent = control.parentElement; parent; parent = parent.parentElement) {
+          if (parent.tagName === "DETAILS") parent.open = true;
+        }
+        if (dialog) window.IwtxzDiscordDialog?.open(control);
+        else { control.scrollIntoView({ block: "center" }); control.focus({ preventScroll: true }); }
+        $("#settingsSearch").value = "";
+        results.replaceChildren();
+        results.hidden = true;
+        $("#settingsSearchStatus").textContent = "";
+      });
+      results.append(button);
+    }
+    $("#settingsSearchStatus").textContent = count ? `Найдено настроек: ${count}` : "Настройки не найдены. Попробуй другое название.";
+  }
+  $("#settingsSearch").addEventListener("input", searchSettings);
   function resetSession() {
     authUi?.reset();
     window.IwtxzReferralPanel?.reset();
@@ -546,6 +588,11 @@
     window.IwtxzDiscordBadgePicker?.reset();
     discordDecoration = null;decorationAvatarSource="";decorationAvatarThumbnail='';++decorationAvatarVersion;
     dirty = false;
+    $("#settingsSearch").value = "";
+    $("#settingsSearchResults").replaceChildren();
+    $("#settingsSearchResults").hidden = true;
+    $("#settingsSearchStatus").textContent = "";
+    setProfileTab("avatar");
     savedSnapshot = "";
     document.body.classList.add("auth-locked");
     $("#accountControls").classList.add("hidden");
@@ -640,6 +687,7 @@
     if(serviceMusic&&serviceMusic!==savedServiceMusic){setSection('music');$('#ownMusicFiles').open=true;throw new Error('Это ссылка на музыкальный сервис. Вставь её в «Мою библиотеку» для скачивания или в поиск музыки выше.');}
     if (!site.nickname || !site.title) {
       setSection("profile");
+      setProfileTab(site.nickname ? "page" : "identity");
       $(site.nickname ? "#title" : "#nickname").focus();
       throw new Error("Заполни ник и название вкладки.");
     }
