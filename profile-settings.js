@@ -4,6 +4,8 @@
   const profile = document.currentScript?.dataset.profile;
   const revealProfile = () => document.documentElement.classList.remove("iwtxz-profile-pending");
   const servicePlayer = window.IwtxzMusicServices?.createPlayer();
+  const ambientAudio = document.getElementById("bgAudio");
+  const ambient = ambientAudio && window.IwtxzProfileFeatures?.createAmbient?.(ambientAudio, document.querySelector(".track-card"));
   if (!/^[a-z0-9_-]{3,32}$/.test(profile || "") || window.location.protocol === "file:") { revealProfile(); return; }
   void window.IwtxzReferralDisplay?.render(profile);
   const nicknameBadges = document.createElement("div");
@@ -188,6 +190,7 @@
     const music = safeAsset(site.music);
     const musicTitle = typeof site.musicTitle === "string" ? site.musicTitle.slice(0, 100) : "sound";
     const embedded = servicePlayer?.apply(music, musicTitle);
+    ambient?.configure(site, music, embedded);
     const track = document.querySelector("[data-track-title]");
     if (track) track.textContent = musicTitle;
     const coverUrl = safeAsset(site.musicCover);

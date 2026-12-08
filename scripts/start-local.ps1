@@ -21,7 +21,7 @@ try {
     if (-not $runtimePath) { throw 'Установите Node.js 20 или новее, затем снова запустите этот файл.' }
     $env:ELECTRON_RUN_AS_NODE = '1'
   }
-  $runtimeVersion = & $runtimePath -p 'process.versions.node'
+  $runtimeVersion = (& $runtimePath -p 'process.versions.node' | Out-String).Trim()
   if ($LASTEXITCODE -ne 0 -or ([version]$runtimeVersion).Major -lt 20) {
     throw 'Для локального сервера нужен Node.js 20 или новее.'
   }

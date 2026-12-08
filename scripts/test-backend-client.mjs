@@ -81,8 +81,11 @@ function load(overrides = {}) {
       if (state.rpcError) return { data: null, error: state.rpcError };
       if (name === "builder_capabilities") return state.oldCustomizationServer
         ? { data: null, error: { code: "PGRST202" } }
-        : { data: { profileSettingsVersion: state.oldEffectsServer ? 2 : state.oldInteractiveServer ? 3 : state.oldLayoutServer ? 4 : state.oldFreeLayoutServer ? 5 : state.oldEditorV2Server ? 6 : 7,editorV2:!state.oldEditorV2Server, freeLayout:!state.oldFreeLayoutServer, profileLayout: !state.oldLayoutServer, interactiveEffects: !state.oldInteractiveServer, customFonts: true, profileEffects: !state.oldEffectsServer, discordBadges:state.discordBadgesReady===true, discordBadgeVisibility:state.discordBadgeVisibilityReady===true, profileViewSettings:state.profileViewSettingsReady===true,profileCatalogLayout:state.profileCatalogLayoutReady===true }, error: null };
+        : { data: { profileSettingsVersion: state.oldEffectsServer ? 2 : state.oldInteractiveServer ? 3 : state.oldLayoutServer ? 4 : state.oldFreeLayoutServer ? 5 : state.oldEditorV2Server ? 6 : 7,editorV2:!state.oldEditorV2Server, freeLayout:!state.oldFreeLayoutServer, profileLayout: !state.oldLayoutServer, interactiveEffects: !state.oldInteractiveServer, customFonts: true, profileEffects: !state.oldEffectsServer, discordBadges:state.discordBadgesReady===true, discordBadgeVisibility:state.discordBadgeVisibilityReady===true, profileViewSettings:state.profileViewSettingsReady===true,profileCatalogLayout:state.profileCatalogLayoutReady===true,profileAmbientAndRankings:state.ambientReady===true }, error: null };
       if (name === "profile_record_view") return {data:state.viewCount ?? null,error:null};
+      if (name === "profile_record_visit") return state.missingRanking ? { data: null, error: { code: "PGRST202" } } : { data: state.visitResult, error: null };
+      if (name === "profile_leaderboard") return { data: state.leaderboardResult, error: null };
+      if (name === "builder_profile_level") return { data: state.levelResult, error: null };
       if (name === "builder_get_profile") return { data: state.draft || { id: state.username, owner: state.username, nickname: state.username }, error: null };
       if (name === "builder_referral_save_badge_with_background") return { data: { ok: true }, error: null };
       if (name === "builder_save_profile") { state.draft = structuredClone(input.input); return { data: state.draft, error: null }; }
@@ -403,6 +406,33 @@ test('new profile settings require the migration and views use the authenticated
   for(const key of Object.keys(site))assert.equal(saved.site[key],site[key]);
   assert.equal(await current.api.recordProfileView('alice','10000000-0000-4000-8000-000000000001'),12);
   assert.equal(current.state.calls.at(-1).name,'profile_record_view');
+});
+
+test("ambient settings require migration and rankings reject malformed server data", async () => {
+  const old = load();
+  for (const site of [{ timeTheme: true }, { musicReactive: true }]) {
+    await rejects(old.api.request("/api/builder/sites/save", post({ site })), 503, "backend_features_update_required");
+  }
+  assert.equal(old.state.calls.some(call => call.name === "builder_save_profile"), false);
+  const current = load({ ambientReady: true, visitResult: { views: null, level: 2 },
+    leaderboardResult: [{ username: "alice", nickname: "Alice", avatar: "", visitors: 3 }],
+    levelResult: { views: 120, level: 2, next: 500 } });
+  const saved = await current.api.request("/api/builder/sites/save", post({ site: { timeTheme: true, musicReactive: true } }));
+  assert.equal(saved.site.timeTheme, true);
+  assert.equal(saved.site.musicReactive, true);
+  assert.equal((await current.api.recordProfileVisit("alice", "10000000-0000-4000-8000-000000000001")).level, 2);
+  assert.equal((await current.api.listProfileLeaderboard("week"))[0].visitors, 3);
+  assert.equal((await current.api.getAccountLevel()).next, 500);
+  current.state.leaderboardResult = [{ username: "../bad", nickname: "x", avatar: "", visitors: 1 }];
+  await rejects(current.api.listProfileLeaderboard("month"), 503, "invalid_response");
+  current.state.visitResult = { views: null, level: 7 };
+  await rejects(current.api.recordProfileVisit("alice", "10000000-0000-4000-8000-000000000001"), 503, "invalid_response");
+  current.state.levelResult = { views: -1, level: 1, next: 100 };
+  await rejects(current.api.getAccountLevel(), 503, "invalid_response");
+  const legacy = load({ missingRanking: true, viewCount: 12 });
+  const fallback = await legacy.api.recordProfileVisit("alice", "10000000-0000-4000-8000-000000000001");
+  assert.equal(fallback.views, 12);
+  assert.equal(fallback.level, null);
 });
 
 test('catalog decorations, description gradients and view positions require support before saving',async()=>{

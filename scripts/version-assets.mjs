@@ -11,6 +11,7 @@ shared.push('auth-ui.js','auth-ui.css','builder-discord-dialog.js','builder-disc
 shared.push('discord-badges.js','builder-discord-badges.js','builder-discord-badges.css');
 shared.push('profile-badge-overflow.js','profile-badge-overflow.css','login-gallery.js','login-gallery.css');
 shared.push('referral-auth.js','referral-init.js','profile-referral-display.js','referral-system.css');
+shared.push('assets/top.js','assets/top.css');
 const profileMedia = ["img/mainavatar.gif", "img/mysoundicon.png", "sound/sound.mp3"];
 const hashes = new Map();
 for (const asset of [...shared, ...profileMedia]) {
@@ -20,12 +21,15 @@ for (const asset of [...shared, ...profileMedia]) {
   hashes.set(asset, createHash("sha256").update(content).digest("hex").slice(0, 12));
 }
 let changed = 0;
-for (const entry of await readdir(root, { withFileTypes: true })) {
-  if (!entry.isFile() || !entry.name.endsWith(".html")) continue;
-  const path = join(root, entry.name);
+const pages = (await readdir(root, { withFileTypes: true }))
+  .filter((entry) => entry.isFile() && entry.name.endsWith(".html"))
+  .map((entry) => entry.name);
+pages.push("assets/top.html");
+for (const page of pages) {
+  const path = join(root, page);
   const previous = await readFile(path, "utf8");
   let content = previous;
-  const assets = entry.name === "iwtlu.html" ? [...shared, ...profileMedia] : shared;
+  const assets = page === "iwtlu.html" ? [...shared, ...profileMedia] : shared;
   for (const asset of assets) {
     const escaped = asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const reference = new RegExp(`(["'])${escaped}(?:\\?v=[a-zA-Z0-9_-]+)?\\1`, "g");

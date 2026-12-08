@@ -10,7 +10,7 @@ await mkdir(output, { recursive: true });
 const files = (await readdir(root, { withFileTypes: true }))
   .filter((entry) => entry.isFile() && (/\.(?:html|css|js)$/.test(entry.name) || ["_redirects", ".nojekyll"].includes(entry.name)))
   .map((entry) => entry.name);
-for (const name of [...files, "img", "font", "sound", "vendor", "data/discord-profiles"]) {
+for (const name of [...files, "img", "font", "sound", "vendor", "assets", "data/discord-profiles"]) {
   await cp(join(root, name), join(output, name), { recursive: true });
 }
 console.log(`Static site built: ${files.length} pages and scripts, plus public assets. Private data excluded.`);

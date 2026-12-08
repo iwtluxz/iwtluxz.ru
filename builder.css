@@ -1,4 +1,32 @@
 @font-face { font-family: "Minecraft Editor"; src: url("font/minecraft.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Library Manrope"; src: url("font/library/manrope.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Library Comfortaa"; src: url("font/library/comfortaa.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Library Literata"; src: url("font/library/literata.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Library rubik"; src: url("font/library/rubik.ttf"); font-display: swap; }
+@font-face { font-family: "Library montserrat"; src: url("font/library/montserrat.ttf"); font-display: swap; }
+@font-face { font-family: "Library opensans"; src: url("font/library/opensans.ttf"); font-display: swap; }
+@font-face { font-family: "Library ptserif"; src: url("font/library/ptserif.ttf"); font-display: swap; }
+@font-face { font-family: "Library ptsans"; src: url("font/library/ptsans.ttf"); font-display: swap; }
+@font-face { font-family: "Library notosans"; src: url("font/library/notosans.ttf"); font-display: swap; }
+@font-face { font-family: "Library roboto"; src: url("font/library/roboto.ttf"); font-display: swap; }
+@font-face { font-family: "Library lora"; src: url("font/library/lora.ttf"); font-display: swap; }
+@font-face { font-family: "Library merriweather"; src: url("font/library/merriweather.ttf"); font-display: swap; }
+@font-face { font-family: "Library oswald"; src: url("font/library/oswald.ttf"); font-display: swap; }
+@font-face { font-family: "Library raleway"; src: url("font/library/raleway.ttf"); font-display: swap; }
+@font-face { font-family: "Library bitter"; src: url("font/library/bitter.ttf"); font-display: swap; }
+@font-face { font-family: "Library inter"; src: url("font/library/inter.ttf"); font-display: swap; }
+@font-face { font-family: "Library play"; src: url("font/library/play.ttf"); font-display: swap; }
+@font-face { font-family: "Library russoone"; src: url("font/library/russoone.ttf"); font-display: swap; }
+@font-face { font-family: "Library exo2"; src: url("font/library/exo2.ttf"); font-display: swap; }
+@font-face { font-family: "Library caveat"; src: url("font/library/caveat.ttf"); font-display: swap; }
+@font-face { font-family: "Library jura"; src: url("font/library/jura.ttf"); font-display: swap; }
+@font-face { font-family: "Library ibmplexsans"; src: url("font/library/ibmplexsans.ttf"); font-display: swap; }
+@font-face { font-family: "Library nunito"; src: url("font/library/nunito.ttf"); font-display: swap; }
+@font-face { font-family: "Library firasans"; src: url("font/library/firasans.ttf"); font-display: swap; }
+@font-face { font-family: "Library cormorantgaramond"; src: url("font/library/cormorantgaramond.ttf"); font-display: swap; }
+@font-face { font-family: "Library vollkorn"; src: url("font/library/vollkorn.ttf"); font-display: swap; }
+@font-face { font-family: "Library mulish"; src: url("font/library/mulish.ttf"); font-display: swap; }
+@font-face { font-family: "Library spectral"; src: url("font/library/spectral.ttf"); font-display: swap; }
 :root { color-scheme: dark; --bg: #000; --panel: #000; --line: #ffffff20; --text: #fff; --muted: #aaa; --accent: #fff; }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; color: var(--text); background: var(--bg); font: 14px/1.65 "Minecraft Editor", "Trebuchet MS", sans-serif; }
@@ -25,6 +53,41 @@ h3 { font-size: 13px; font-weight: 600; }
 .hidden, [hidden] { display: none !important; }
 .muted { color: var(--muted); }
 .hint { display: block; color: var(--muted); font-size: 11px; font-weight: 400; line-height: 1.6; }
+.account-level { display: block; margin-top: 5px; color: #d3c4f6; font-size: 10px; line-height: 1.5; }
+.font-library { margin: 20px 0; }
+.font-library h3 { margin-bottom: 5px; }
+.font-library-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; max-height: 440px; overflow-y: auto; margin: 12px 0; }
+.font-library-item { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; padding: 14px; border: 1px solid #ffffff20; border-radius: 10px; background: #080808; text-align: left; font-size: 10px; color: #aaa; content-visibility: auto; contain-intrinsic-block-size: auto 78px; }
+.font-library-item:hover, .font-library-item[aria-pressed="true"] { border-color: #ffffffa0; background: #121212; color: #fff; }
+.font-sample { color: #fff; font-size: 16px; line-height: 1.4; }
+.font-sample.manrope { font-family: "Library Manrope", sans-serif; }
+.font-sample.comfortaa { font-family: "Library Comfortaa", sans-serif; }
+.font-sample.literata { font-family: "Library Literata", serif; }
+.font-sample.rubik { font-family: "Library rubik", sans-serif; }
+.font-sample.montserrat { font-family: "Library montserrat", sans-serif; }
+.font-sample.opensans { font-family: "Library opensans", sans-serif; }
+.font-sample.ptserif { font-family: "Library ptserif", serif; }
+.font-sample.ptsans { font-family: "Library ptsans", sans-serif; }
+.font-sample.notosans { font-family: "Library notosans", sans-serif; }
+.font-sample.roboto { font-family: "Library roboto", sans-serif; }
+.font-sample.lora { font-family: "Library lora", serif; }
+.font-sample.merriweather { font-family: "Library merriweather", serif; }
+.font-sample.oswald { font-family: "Library oswald", sans-serif; }
+.font-sample.raleway { font-family: "Library raleway", sans-serif; }
+.font-sample.bitter { font-family: "Library bitter", serif; }
+.font-sample.inter { font-family: "Library inter", sans-serif; }
+.font-sample.play { font-family: "Library play", sans-serif; }
+.font-sample.russoone { font-family: "Library russoone", sans-serif; }
+.font-sample.exo2 { font-family: "Library exo2", sans-serif; }
+.font-sample.caveat { font-family: "Library caveat", cursive; }
+.font-sample.jura { font-family: "Library jura", sans-serif; }
+.font-sample.ibmplexsans { font-family: "Library ibmplexsans", sans-serif; }
+.font-sample.nunito { font-family: "Library nunito", sans-serif; }
+.font-sample.firasans { font-family: "Library firasans", sans-serif; }
+.font-sample.cormorantgaramond { font-family: "Library cormorantgaramond", serif; }
+.font-sample.vollkorn { font-family: "Library vollkorn", serif; }
+.font-sample.mulish { font-family: "Library mulish", sans-serif; }
+.font-sample.spectral { font-family: "Library spectral", serif; }
 .eyebrow { display: block; margin-bottom: 8px; color: var(--muted); font-size: 10px; line-height: 1.7; letter-spacing: 0.05em; }
 .row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .wide { grid-column: 1 / -1; }

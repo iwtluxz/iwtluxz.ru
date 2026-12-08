@@ -28,7 +28,7 @@ class Element {
   click() { return this.fire("click"); }
 }
 
-function loadBuilder(request, query = "", missingIds = [], staleBadgePicker = false, storage = new Map(), music = null, upload = null) {
+function loadBuilder(request, query = "", missingIds = [], staleBadgePicker = false, storage = new Map(), music = null, upload = null, fontCards = []) {
   const elements = new Map([...markup.matchAll(/id="([^"]+)"/g)].map(([, id]) => [id, new Element()]));
   for(const id of missingIds)elements.delete(id);
   const loginTab = new Element(), signupTab = new Element();
@@ -38,11 +38,12 @@ function loadBuilder(request, query = "", missingIds = [], staleBadgePicker = fa
   elements.get("previewFrame").contentWindow = { postMessage(message) { previewMessages.push(message); } };
   const uploadKey=upload?.key || "avatar";
   const uploadInput=elements.get(uploadKey+"File"), uploadNote=new Element();
+  const fontNote = new Element();
   if(upload){uploadInput.dataset.upload=uploadKey;uploadInput.files=[upload.file];uploadNote.dataset.fileNote=uploadKey;}
   const body = new Element(); body.classList.add("auth-locked");
   const document = { body,
-    querySelector(selector) { return selector === '[data-auth-mode="login"]' ? loginTab : selector === '[data-auth-mode="signup"]' ? signupTab : upload && selector === `[data-file-note="${uploadKey}"]` ? uploadNote : elements.get(selector.slice(1)); },
-    querySelectorAll(selector) { return selector === "[data-auth-mode]" ? [loginTab, signupTab] : selector === "#authForm button, [data-auth-mode]" ? buttons : upload && selector === "[data-upload]" ? [uploadInput] : upload && selector === "[data-file-note]" ? [uploadNote] : []; } };
+    querySelector(selector) { return selector === '[data-auth-mode="login"]' ? loginTab : selector === '[data-auth-mode="signup"]' ? signupTab : upload && selector === `[data-file-note="${uploadKey}"]` ? uploadNote : selector === '[data-file-note="customFont"]' ? fontNote : elements.get(selector.slice(1)); },
+    querySelectorAll(selector) { return selector === "[data-auth-mode]" ? [loginTab, signupTab] : selector === "#authForm button, [data-auth-mode]" ? buttons : selector === "[data-library-font]" ? fontCards : upload && selector === "[data-upload]" ? [uploadInput] : upload && selector === "[data-file-note]" ? [uploadNote] : []; } };
   const location = new URL("https://example.test/" + query);
   const navigations=[];location.replace=url=>navigations.push(url);
   const window = { location, addEventListener() {}, localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) }, IwtxzBackend: { isConfigured: () => true, request } };
@@ -63,6 +64,63 @@ function loadBuilder(request, query = "", missingIds = [], staleBadgePicker = fa
 const user = { username: "alice" };
 const site = { title: "Saved page", nickname: "Alice" };
 const response = path => path.endsWith("/me") ? { user: null } : path.endsWith("/list") ? { sites: [site] } : { user };
+
+test("a library font is previewed and saved through the existing custom font setting", async () => {
+  let submitted;
+  const ui = loadBuilder(async (path, options) => {
+    if (path.endsWith("/save")) { submitted = JSON.parse(options.body).site; return { site: submitted }; }
+    return response(path);
+  });
+  try {
+    await ui.submit();
+    const button = { dataset: { libraryFont: "manrope" }, textContent: "Привет, мир! Manrope" };
+    ui.elements.get("fontLibrary").fire("click", { target: { closest: () => button } });
+    await new Promise(resolve => setTimeout(resolve, 100));
+    await ui.elements.get("saveButton").fire("click");
+    assert.equal(submitted.font, "custom");
+    assert.equal(submitted.customFont, "font/library/manrope.ttf");
+    assert.ok(ui.previewMessages.some(message => message.site?.customFont === "font/library/manrope.ttf"));
+  } finally { ui.close(); }
+});
+
+test("font search filters names without changing the saved selection", async () => {
+  const cards = ["Manrope", "Open Sans", "Roboto"].map(name => {
+    const card = new Element("button"); card.textContent = `Привет, мир! ${name}`;
+    card.dataset.libraryFont = name.toLowerCase().replaceAll(" ", ""); return card;
+  });
+  const ui = loadBuilder(response, "", [], false, new Map(), null, null, cards);
+  try {
+    const input = ui.elements.get("fontSearch");
+    input.value = "open sans"; input.fire("input");
+    assert.deepEqual(cards.map(card => card.hidden), [true, false, true]);
+    assert.equal(ui.elements.get("fontSearchCount").textContent, "Шрифтов: 1");
+    input.value = "неизвестный"; input.fire("input");
+    assert.equal(ui.elements.get("fontSearchCount").textContent, "Шрифты не найдены.");
+    input.value = ""; input.fire("input");
+    assert.deepEqual(cards.map(card => card.hidden), [false, false, false]);
+  } finally { ui.close(); }
+});
+
+test("ambient settings are saved and an unconfirmed setting cannot be published", async () => {
+  let published = false;
+  const ui = loadBuilder(async (path, options) => {
+    if (path.endsWith("/save")) {
+      const saved = JSON.parse(options.body).site;
+      return { site: { ...saved, musicReactive: false } };
+    }
+    if (path.endsWith("/publish")) { published = true; return { ok: true }; }
+    return response(path);
+  });
+  try {
+    await ui.submit();
+    ui.elements.get("timeTheme").checked = true;
+    ui.elements.get("musicReactive").checked = true;
+    await ui.elements.get("publishButton").fire("click");
+    assert.equal(published, false);
+    assert.match(ui.elements.get("editorStatus").textContent, /реакцию на музыку/);
+    assert.equal(ui.elements.get("musicReactive").checked, true);
+  } finally { ui.close(); }
+});
 
 test("embedding a catalog track requires login and persists its service URL", async () => {
   const music={url:'https://soundcloud.com/artist/song'};
@@ -204,15 +262,15 @@ test("login and generic profile templates do not preload the 4 MB default avatar
 });
 
 test("cached markup missing new controls is refreshed before starting authentication",()=>{
-  for (const id of ["profileScale", "editorModeAdvanced", "nicknameGradientFlow", "descriptionColor", "showProfileViews", "discordBadgeLimit"]) {
+  for (const id of ["profileScale", "editorModeAdvanced", "nicknameGradientFlow", "descriptionColor", "showProfileViews", "discordBadgeLimit", "timeTheme", "musicReactive", "fontSearch"]) {
     let calls=0;const ui=loadBuilder(()=>{calls++;return Promise.resolve({});},'', [id]);
-    try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261117-profile-controls-2');}finally{ui.close();}
+    try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-profile-ambient');}finally{ui.close();}
   }
 });
 
 test('a cached restricted badge picker refreshes before authentication instead of breaking free selection',()=>{
   let calls=0;const ui=loadBuilder(()=>{calls++;return Promise.resolve({});},'',[],true);
-  try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261117-profile-controls-2');}finally{ui.close();}
+  try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-profile-ambient');}finally{ui.close();}
 });
 
 test("editor modes preserve hidden settings and remember the selected mode", async () => {

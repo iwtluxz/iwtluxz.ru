@@ -3,8 +3,8 @@
   const $ = (selector) => document.querySelector(selector);
   const all = (selector) => [...document.querySelectorAll(selector)];
   // A cached HTML page can request a newer script after a deployment.
-  const uiVersion = "20261117-profile-controls-2";
-  if (["descriptionGradient", "descriptionGradientAnimated", "descriptionGradientStart", "descriptionGradientEnd", "descriptionGradientAngle", "descriptionGradientSpeed", "profileViewsStyle", "profileViewsSize", "profileViewsColor", "editorModeSimple", "editorModeAdvanced", "editorModeHint", "effectIntensity", "backgroundEffect", "avatarFit", "ownMusicFiles", "discordDecorationHint", "profileScale", "nicknameSize", "discordShowCopyHint", "descriptionSize", "cursorSize", "typewriterText", "layoutEdit", "descriptionAnimation", "previewViewport", "previewStage", "previewCanvas", "previewZoom", "nicknameGradientFlow", "descriptionColor", "descriptionColorEnabled", "showProfileViews", "discordBadgeLimit"].some(id => !$("#"+id)) || (document.head && typeof window.IwtxzDiscordBadgePicker?.readSelected!=='function') || document.querySelector('script[src*="halloween.js"]')) {
+  const uiVersion = "20261208-profile-ambient";
+  if (["accountLevel", "timeTheme", "musicReactive", "fontSearch", "fontLibrary", "fontSearchCount", "descriptionGradient", "descriptionGradientAnimated", "descriptionGradientStart", "descriptionGradientEnd", "descriptionGradientAngle", "descriptionGradientSpeed", "profileViewsStyle", "profileViewsSize", "profileViewsColor", "editorModeSimple", "editorModeAdvanced", "editorModeHint", "effectIntensity", "backgroundEffect", "avatarFit", "ownMusicFiles", "discordDecorationHint", "profileScale", "nicknameSize", "discordShowCopyHint", "descriptionSize", "cursorSize", "typewriterText", "layoutEdit", "descriptionAnimation", "previewViewport", "previewStage", "previewCanvas", "previewZoom", "nicknameGradientFlow", "descriptionColor", "descriptionColorEnabled", "showProfileViews", "discordBadgeLimit"].some(id => !$("#"+id)) || (document.head && typeof window.IwtxzDiscordBadgePicker?.readSelected!=='function') || document.querySelector('script[src*="halloween.js"]')) {
     const fresh = new URL(location.href);
     if (fresh.searchParams.get("_ui") !== uiVersion) { fresh.searchParams.set("_ui",uiVersion);location.replace(fresh.href); }
     else if ($("#authStatus")) $("#authStatus").textContent="Не удалось обновить интерфейс. Обнови страницу с очисткой кеша.";
@@ -15,14 +15,16 @@
   const textFields = ["title", "nickname", "description", "entryText", "musicTitle", ...socialFields, "discordUserId", "typewriterText"];
   const numberFields = ["avatarSize", "backgroundDim", "nicknameGradientAngle", "discordCardOpacity", "discordCardRadius", "effectIntensity", "profileScale", "nicknameSize", "descriptionSize", "cursorSize", "cursorOpacity", "typewriterSpeed", "discordBadgeLimit", "descriptionGradientAngle", "descriptionGradientSpeed", "profileViewsSize"];
   const optionFields = ["font", "accentColor", "backgroundType", "nicknameGradientStart", "nicknameGradientEnd", "musicPlayerStyle", "discordCardStyle", "discordCardColor", "nicknameAnimation", "avatarDecoration", "backgroundEffect", "cursorStyle", "avatarFit", "cursorColor", "cursorHotspot", "descriptionAnimation", "descriptionGradientStart", "descriptionGradientEnd", "profileViewsStyle", "profileViewsColor"];
-  const boolFields = ["musicLoop", "showDiscord", "nicknameGradient", "discordSync", "discordUseAvatar", "discordShowStatus", "discordShowBadges", "discordShowActivity", "profileTilt", "discordShowCopyHint", "typewriterEnabled", "showProfileViews", "descriptionGradient", "descriptionGradientAnimated"];
+  const boolFields = ["musicLoop", "showDiscord", "nicknameGradient", "discordSync", "discordUseAvatar", "discordShowStatus", "discordShowBadges", "discordShowActivity", "profileTilt", "discordShowCopyHint", "typewriterEnabled", "showProfileViews", "descriptionGradient", "descriptionGradientAnimated", "timeTheme", "musicReactive"];
   const assetFields = ["avatar", "background", "music", "musicCover", "customFont", "favicon", "customCursor"];
+  const libraryFontIds = new Set(["manrope", "comfortaa", "literata", "rubik", "montserrat", "opensans", "ptserif", "ptsans", "notosans", "roboto", "lora", "merriweather", "oswald", "raleway", "bitter", "inter", "play", "russoone", "exo2", "caveat", "jura", "ibmplexsans", "nunito", "firasans", "cormorantgaramond", "vollkorn", "mulish", "spectral"]);
+  const libraryFontPath = id => libraryFontIds.has(id) ? `font/library/${id}.ttf` : "";
   const decorativeBadges = new Set(["star", "heart", "moon", "sparkle", "code", "music", "flower"]);
   const defaults = {
     ...Object.fromEntries(socialFields.map(key => [key, ""])),
     title: "", nickname: "", description: "", entryText: "click to enter...", discord: "", telegram: "", steam: "",
     avatar: "", background: "", backgroundType: "image",
-    music: "", musicTitle: "", musicCover: "",
+    music: "", musicTitle: "", musicCover: "", timeTheme: false, musicReactive: false,
     avatarSize: 150, avatarShape: "circle", backgroundDim: 58, accentColor: "#f5f5f7", font: "minecraft", customFont: "", musicLoop: true, showDiscord: true,
     nicknameGradient: false, nicknameGradientStart: "#ffffff", nicknameGradientEnd: "#a1a1aa", nicknameGradientAngle: 90,
     musicPlayerStyle: "classic", showButterfly: false, profileBadges: [], discordUserId: "", discordSync: false,
@@ -384,6 +386,9 @@
 
   function updatePreview() {
     currentSite = readEditor();
+    all("[data-library-font]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(currentSite.font === "custom" && currentSite.customFont === libraryFontPath(button.dataset.libraryFont)));
+    });
     dirty = Boolean(currentUser) && snapshot(currentSite) !== savedSnapshot;
     $("#draftState").textContent = dirty ? "Есть изменения" : "Черновик сохранён";
     $("#draftState").classList.toggle("unsaved", dirty);
@@ -558,6 +563,7 @@
     $("#openProfileTop").removeAttribute("href");
     $("#publishedBanner").classList.add("hidden");
     $("#accountName").textContent = "";
+    $("#accountLevel").textContent = "Уровень · —";
     $("#openProfile").removeAttribute("href");
   }
 
@@ -574,6 +580,20 @@
     accountReady = false;
     $("#userLine").textContent = `@${user.username}`;
     $("#accountName").textContent = `@${user.username}`;
+    $("#accountLevel").textContent = "Уровень · загрузка…";
+    if (typeof window.IwtxzBackend?.getAccountLevel === "function") {
+      void window.IwtxzBackend.getAccountLevel().then(value => {
+        if (version !== sessionVersion) return;
+        const views = value.views.toLocaleString("ru-RU");
+        $("#accountLevel").textContent = value.next === null
+          ? `Уровень ${value.level} · ${views} просмотров`
+          : `Уровень ${value.level} · ${views} / ${value.next.toLocaleString("ru-RU")}`;
+      }).catch(error => {
+        if (version !== sessionVersion) return;
+        $("#accountLevel").textContent = "Уровень недоступен";
+        console.warn("Не удалось загрузить уровень аккаунта:", error);
+      });
+    } else $("#accountLevel").textContent = "Уровень недоступен";
     $("#accountControls").classList.remove("hidden");
     document.body.classList.remove("auth-locked");
     document.body.classList.add("account-unavailable");
@@ -663,6 +683,7 @@
     const labels={avatarDecoration:"украшение аватара",nicknameAnimation:"анимацию ника",backgroundEffect:"эффект фона",profileTilt:"наклон карточки",cursorStyle:"курсор",customCursor:"свой курсор",favicon:"иконку вкладки",music:"трек",musicCover:"обложку",nicknameSize:"размер ника",profileScale:"масштаб",discordShowCopyHint:"подсказку копирования"};
     Object.assign(labels,{descriptionSize:'размер описания',cursorSize:'размер курсора',cursorOpacity:'непрозрачность курсора',cursorColor:'цвет курсора',cursorHotspot:'точку нажатия',typewriterEnabled:'печатную строку',typewriterText:'текст печатной строки',typewriterSpeed:'скорость печати'});
     Object.assign(labels,{descriptionAnimation:'анимацию описания',descriptionColor:'цвет описания',showProfileViews:'просмотры профиля',discordBadgeLimit:'количество значков',descriptionGradient:'градиент описания',descriptionGradientStart:'первый цвет градиента',descriptionGradientEnd:'второй цвет градиента',descriptionGradientAngle:'направление градиента',descriptionGradientAnimated:'перелив описания',descriptionGradientSpeed:'скорость перелива',profileViewsStyle:'вид просмотров',profileViewsSize:'размер просмотров',profileViewsColor:'цвет просмотров'});if(Object.keys(site.objectPositions).length)labels.layoutVersion='координаты блоков';
+    Object.assign(labels, { timeTheme: "тему по времени", musicReactive: "реакцию на музыку" });
     const lost=Object.keys(labels).filter(key=>Object.hasOwn(data.site||{},key)||site[key]!==defaults[key]).filter(key=>data.site?.[key]!==site[key]);
     if(JSON.stringify(data.site?.discordBadges||[])!==JSON.stringify(site.discordBadges||[]))lost.push('discordBadges');
     labels.discordBadges='значки Discord';
@@ -846,6 +867,27 @@
     previousEffects = null; $("#undoEffects").classList.add("hidden"); updatePreview();
   });
   $('.service-catalog-section')?.addEventListener('toggle',()=>{if(!$('.service-catalog-section').open)musicCatalog?.close();});
+  function filterLibraryFonts() {
+    const query = $("#fontSearch").value.trim().toLocaleLowerCase("ru-RU").replace(/\s+/g, "");
+    let count = 0;
+    all("[data-library-font]").forEach((button) => {
+      button.hidden = !button.textContent.toLocaleLowerCase("ru-RU").replace(/\s+/g, "").includes(query);
+      if (!button.hidden) count++;
+    });
+    $("#fontSearchCount").textContent = count ? `Шрифтов: ${count}` : "Шрифты не найдены.";
+  }
+  $("#fontSearch")?.addEventListener("input", filterLibraryFonts);
+  if ($("#fontSearch")) filterLibraryFonts();
+  $("#fontLibrary")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-library-font]");
+    const path = button && libraryFontPath(button.dataset.libraryFont);
+    if (!path) return;
+    currentSite.customFont = path;
+    $("#font").value = "custom";
+    $("#customFontUrl").value = "";
+    document.querySelector('[data-file-note="customFont"]').textContent = "Выбран шрифт из библиотеки · можно заменить другим файлом";
+    updatePreview();
+  });
   $("#editorForm").addEventListener("input", (event) => {
     if (event.target.type === "file") return;
     const key = event.target.dataset.assetUrl;

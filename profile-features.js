@@ -209,7 +209,114 @@
     window.addEventListener("pagehide", () => clearInterval(timer), { once: true });
   }
 
-  let viewsNode, viewsOwner, viewsValue, viewsIcon, viewsLabel, viewsCount='…', viewsError=false, viewsUnavailable=false;
+  function createAmbient(audio, player) {
+    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let settings = {}, music = "", embedded = false, key = "", context, source, analyser, samples, stream, frame = 0, timer;
+    const overlay = document.createElement("div");
+    overlay.className = "iwtxz-time-overlay";
+    overlay.setAttribute("aria-hidden", "true");
+    document.body.prepend(overlay);
+    const note = document.createElement("p");
+    note.className = "iwtxz-ambient-status";
+    note.setAttribute("role", "status");
+    note.hidden = true;
+    player?.after(note);
+    const show = message => { note.textContent = message; note.hidden = !message; };
+    function theme() {
+      if (!settings.timeTheme) { delete document.body.dataset.timeTheme; return; }
+      const hour = new Date(Date.now() + 3 * 60 * 60 * 1000).getUTCHours();
+      document.body.dataset.timeTheme = hour < 5 ? "night" : hour < 10 ? "morning" : hour < 17 ? "day" : hour < 22 ? "evening" : "night";
+    }
+    function clearAudio() {
+      cancelAnimationFrame(frame); frame = 0;
+      document.documentElement.style.removeProperty("--music-energy");
+      document.body.classList.remove("iwtxz-music-reacting");
+      source?.disconnect(); analyser?.disconnect();
+      stream?.getTracks().forEach(track => track.stop());
+      if (context) void context.close().catch(error => console.warn("Не удалось закрыть аудиоанализатор:", error));
+      context = source = analyser = samples = stream = null;
+    }
+    function allowed(value) {
+      try {
+        const url = new URL(value, document.baseURI);
+        const origins = [location.origin];
+        for (const candidate of [window.IWTXZ_BACKEND_CONFIG?.url, window.IWTXZ_BACKEND_CONFIG?.musicApiUrl]) {
+          if (candidate) origins.push(new URL(candidate).origin);
+        }
+        return ["http:", "https:", "blob:"].includes(url.protocol) && origins.includes(url.origin);
+      } catch { return false; }
+    }
+    function draw() {
+      if (!analyser || audio.paused || audio.ended || document.hidden || motion?.matches) {
+        document.documentElement.style.removeProperty("--music-energy");
+        document.body.classList.remove("iwtxz-music-reacting");
+        frame = 0;
+        return;
+      }
+      analyser.getByteTimeDomainData(samples);
+      const rms = Math.sqrt(samples.reduce((sum, value) => sum + ((value - 128) / 128) ** 2, 0) / samples.length);
+      document.documentElement.style.setProperty("--music-energy", Math.min(1, rms * 5).toFixed(3));
+      document.body.classList.add("iwtxz-music-reacting");
+      frame = requestAnimationFrame(draw);
+    }
+    function start() {
+      if (!settings.musicReactive || !music || embedded || audio.paused || document.hidden || motion?.matches) return;
+      if (!allowed(music)) { show("Реакция недоступна для этой внешней ссылки; музыка продолжит играть."); return; }
+      if (typeof audio.captureStream !== "function" || !(window.AudioContext || window.webkitAudioContext)) {
+        show("Реакция на музыку не поддерживается этим браузером."); return;
+      }
+      if (!context) {
+        try {
+          context = new (window.AudioContext || window.webkitAudioContext)();
+          stream = audio.captureStream();
+          source = context.createMediaStreamSource(stream);
+          analyser = context.createAnalyser();
+          analyser.fftSize = 512;
+          samples = new Uint8Array(analyser.fftSize);
+          source.connect(analyser);
+          show("");
+        } catch (error) {
+          clearAudio();
+          show("Не удалось включить реакцию на музыку.");
+          console.warn("Не удалось подключить аудиоанализатор:", error);
+          return;
+        }
+      }
+      void context.resume().then(() => { if (!frame) draw(); }).catch(error => {
+        show("Не удалось включить реакцию на музыку.");
+        console.warn("Не удалось запустить аудиоанализатор:", error);
+      });
+    }
+    for (const event of ["playing", "pause", "ended", "emptied"]) audio.addEventListener(event, () => {
+      if (event === "playing") start();
+      else if (event === "ended" || event === "emptied") clearAudio();
+      else { cancelAnimationFrame(frame); frame = 0; document.body.classList.remove("iwtxz-music-reacting"); }
+    });
+    document.addEventListener("visibilitychange", () => { theme(); if (document.hidden) { cancelAnimationFrame(frame); frame = 0; document.body.classList.remove("iwtxz-music-reacting"); } else start(); });
+    motion?.addEventListener("change", () => { if (motion.matches) { cancelAnimationFrame(frame); frame = 0; document.body.classList.remove("iwtxz-music-reacting"); } else start(); });
+    window.addEventListener("pagehide", () => { clearInterval(timer); timer = null; clearAudio(); });
+    window.addEventListener("pageshow", () => { if (settings.timeTheme && !timer) timer = setInterval(theme, 60000); theme(); start(); });
+    return {
+      configure(site, value, isEmbedded) {
+        settings = site || {}; music = value || ""; embedded = Boolean(isEmbedded);
+        theme();
+        if (settings.timeTheme && !timer) timer = setInterval(theme, 60000);
+        else if (!settings.timeTheme && timer) { clearInterval(timer); timer = null; }
+        const nextKey = `${settings.musicReactive === true}:${music}:${embedded}`;
+        if (nextKey !== key) { clearAudio(); key = nextKey; show(""); }
+        const cors = settings.musicReactive === true && !embedded && allowed(music) && new URL(music, document.baseURI).origin !== location.origin;
+        const previous = audio.getAttribute("crossorigin");
+        if (cors) audio.setAttribute("crossorigin", "anonymous"); else audio.removeAttribute("crossorigin");
+        if (settings.musicReactive && embedded) show("Встроенный плеер не передаёт звук для реакции.");
+        else if (settings.musicReactive && music && !allowed(music)) show("Реакция недоступна для этой внешней ссылки; музыка продолжит играть.");
+        else if (!settings.musicReactive) show("");
+        if (!audio.paused && music && audio.src === new URL(music, document.baseURI).href && previous === audio.getAttribute("crossorigin")) start();
+        return previous !== audio.getAttribute("crossorigin");
+      }
+    };
+  }
+
+  let viewsNode, viewsOwner, viewsValue, viewsIcon, viewsLabel, levelNode, viewsCount='…', viewsError=false, viewsUnavailable=false;
   const viewVisitors=new Map();
   function showProfileViews(site, { preview = false } = {}) {
     if (!document.querySelector(".profile-description, main.panel .tagline")) return;
@@ -228,6 +335,15 @@
       // Fixed viewport position must not inherit profile zoom, tilt or text animations.
       document.body.append(viewsNode);
     }
+    if (!levelNode && typeof window.IwtxzBackend?.recordProfileVisit === "function") {
+      const row = document.querySelector(".iwtxz-name-row");
+      if (row) {
+        levelNode = document.createElement("span");
+        levelNode.className = "iwtxz-account-level";
+        levelNode.hidden = true;
+        row.after(levelNode);
+      }
+    }
     viewsNode.hidden = site.showProfileViews !== true || (!preview && viewsOwner === site.owner && viewsUnavailable);
     viewsNode.dataset.viewsStyle=site.profileViewsStyle==='eye'?'eye':'text';
     const size=Number(site.profileViewsSize);
@@ -240,8 +356,8 @@
       viewsNode.title=viewsError?'Просмотры недоступны':'';
       notify();
     };
-    if (viewsNode.hidden) { notify(); return; }
-    if (preview) { viewsCount='—';viewsError=false;draw();return; }
+    if (preview) { if (levelNode) { levelNode.textContent = "Уровень · —"; levelNode.hidden = false; } viewsCount='—';viewsError=false;draw();return; }
+    if (viewsNode.hidden && typeof window.IwtxzBackend?.recordProfileVisit !== "function") { notify(); return; }
     const owner = site.owner;
     if (owner === viewsOwner) { draw();return; }
     viewsOwner = owner;viewsCount='…';viewsError=false;viewsUnavailable=false;draw();
@@ -255,19 +371,26 @@
       }
       viewVisitors.set(owner,visitor);
       if (!window.IwtxzBackend?.isConfigured()) throw new Error("Сервер просмотров не подключён.");
-      return window.IwtxzBackend.recordProfileView(owner, visitor);
-    }).then(count => {
+      return typeof window.IwtxzBackend.recordProfileVisit === "function"
+        ? window.IwtxzBackend.recordProfileVisit(owner, visitor)
+        : window.IwtxzBackend.recordProfileView(owner, visitor).then(views => ({ views, level: null }));
+    }).then(result => {
       if (viewsOwner !== owner) return;
-      if (count === null) { viewsUnavailable=true;viewsNode.hidden=true;notify();return; }
-      viewsCount=count.toLocaleString('ru-RU');viewsError=false;draw();
+      if (levelNode) {
+        levelNode.hidden = !result?.level;
+        if (result?.level) levelNode.textContent = `Уровень ${result.level}`;
+      }
+      if (result?.views === null || !result) { viewsUnavailable=true;viewsNode.hidden=true;notify();return; }
+      viewsCount=result.views.toLocaleString('ru-RU');viewsError=false;draw();
     }).catch(error => {
       if (viewsOwner !== owner) return;
       console.warn("Не удалось загрузить просмотры профиля:", error);
+      if (levelNode) levelNode.hidden = true;
       viewsError=true;draw();
     });
   }
 
-  window.IwtxzProfileFeatures = Object.freeze({ animations, descriptionAnimations, socials, decorations, applyNameAnimation, applyGradientFlow, applyDescriptionAnimation, applyDescriptionGradient, applyDescriptionStyle, applyAvatarDecoration, decorationUrl, renderSocials, socialUrl, showProfileViews });
+  window.IwtxzProfileFeatures = Object.freeze({ animations, descriptionAnimations, socials, decorations, applyNameAnimation, applyGradientFlow, applyDescriptionAnimation, applyDescriptionGradient, applyDescriptionStyle, applyAvatarDecoration, decorationUrl, renderSocials, socialUrl, showProfileViews, createAmbient });
   if (typeof document !== "undefined") {
     const ready = () => {
       for (const container of document.querySelectorAll?.(".socials, .profile-socials") || []) {

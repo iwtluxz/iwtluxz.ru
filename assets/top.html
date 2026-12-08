@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08080b">
+  <base href="/">
+  <title>Топ профилей · iwtxz</title>
+  <link rel="icon" href="img/tree.png">
+  <link rel="stylesheet" href="assets/top.css?v=718254a87a3e">
+  <script src="profile-links.js?v=40c61c4a7df8" defer></script>
+  <script src="vendor/supabase-2.102.0.min.js" defer></script>
+  <script src="backend-config.js?v=1353af5aba7d" defer></script>
+  <script src="backend-client.js?v=6e1665f7d941" defer></script>
+  <script src="assets/top.js?v=21580d581988" defer></script>
+</head>
+<body>
+  <header class="top-header"><a class="brand" href="/">iwtxz</a><a href="/">← Личный кабинет</a></header>
+  <main class="top-main">
+    <span class="eyebrow">IW TXZ · COMMUNITY</span>
+    <h1>Топ профилей</h1>
+    <p class="top-intro">Страницы, которые открывали чаще всего. Один посетитель учитывается один раз за период.</p>
+    <div class="top-tabs" role="group" aria-label="Период рейтинга">
+      <button type="button" data-period="week" aria-pressed="true">Неделя</button>
+      <button type="button" data-period="month" aria-pressed="false">Месяц</button>
+    </div>
+    <p class="top-hint">Календарные периоды по московскому времени · данные собираются после обновления</p>
+    <p id="topStatus" class="top-status" role="status" aria-live="polite">Загружаем рейтинг…</p>
+    <ol id="topList" class="top-list"></ol>
+  </main>
+</body>
+</html>

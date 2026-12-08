@@ -869,6 +869,10 @@
       const hasFeatures = (site.nicknameAnimation && site.nicknameAnimation !== "none") || (site.avatarDecoration && site.avatarDecoration !== "none") || newSocials.some(key => Boolean(site[key]));
       let settingsCapabilities;
       const loadCapabilities=()=>settingsCapabilities ||= Promise.resolve(getClient().rpc('builder_capabilities'));
+      if (site.timeTheme === true || site.musicReactive === true) {
+        const capabilities = await loadCapabilities();
+        if (capabilities.error || capabilities.data?.profileAmbientAndRankings !== true) throw error(503, "Для темы и реакции на музыку нужно обновить базу. Выбор остался в редакторе.", "backend_features_update_required");
+      }
       const catalogDefaults={descriptionGradient:false,descriptionGradientStart:'#ffffff',descriptionGradientEnd:'#8b5cf6',descriptionGradientAngle:90,descriptionGradientAnimated:false,descriptionGradientSpeed:6,profileViewsStyle:'text',profileViewsSize:12,profileViewsColor:'#b6b4bd'};
       if(Object.entries(catalogDefaults).some(([key,value])=>site[key]!==undefined&&site[key]!==value)||Object.hasOwn(site.objectPositions||{},'views')||String(site.avatarDecoration||'').startsWith('discord-a_')){
         const capabilities=await loadCapabilities();
@@ -945,6 +949,54 @@
     return result.data;
   }
 
+  async function recordProfileVisit(username, visitor) {
+    const result = await getClient().rpc("profile_record_visit", { requested_username: username, visitor });
+    if (result.error) {
+      if (result.error.code === "PGRST202") {
+        console.warn("Уровни и рейтинг недоступны: база ещё не обновлена.");
+        return { views: await recordProfileView(username, visitor), level: null };
+      }
+      throw error(503, "Не удалось учесть посещение профиля.", "profile_views_unavailable");
+    }
+    if (result.data === null) return null;
+    const { views, level } = result.data;
+    if ((views !== null && (!Number.isSafeInteger(views) || views < 0)) || !Number.isInteger(level) || level < 1 || level > 5) {
+      throw error(503, "Сервер вернул некорректные данные профиля.", "invalid_response");
+    }
+    return { views, level };
+  }
+
+  async function listProfileLeaderboard(period) {
+    if (!["week", "month"].includes(period)) throw error(400, "Неизвестный период рейтинга.", "invalid_period");
+    return boundedOperation(getPublicClient(), async (assertActive) => {
+      const result = await getPublicClient().rpc("profile_leaderboard", { period });
+      assertActive();
+      if (result.error) throw error(503, "Рейтинг недоступен. Проверь подключение и обновление базы.", "profile_ranking_unavailable");
+      if (!Array.isArray(result.data) || result.data.length > 50 || result.data.some(row =>
+        !row || !/^[a-z0-9][a-z0-9_-]{2,31}$/.test(row.username) ||
+        typeof row.nickname !== "string" || typeof row.avatar !== "string" ||
+        !Number.isSafeInteger(row.visitors) || row.visitors < 1)) {
+        throw error(503, "Сервер вернул некорректный рейтинг.", "invalid_response");
+      }
+      return result.data.map(row => ({ ...row, publicUrl: publicUrl(row.username) }));
+    });
+  }
+
+  async function getAccountLevel() {
+    return boundedOperation(getClient(), async (assertActive) => {
+      const result = await getClient().rpc("builder_profile_level");
+      assertActive();
+      if (result.error) throw error(503, "Уровень аккаунта недоступен. Проверь обновление базы.", "profile_level_unavailable");
+      const value = result.data;
+      if (!value || !Number.isInteger(value.level) || value.level < 1 || value.level > 5 ||
+          !Number.isSafeInteger(value.views) || value.views < 0 ||
+          (value.next !== null && (!Number.isSafeInteger(value.next) || value.next < 1))) {
+        throw error(503, "Сервер вернул некорректный уровень аккаунта.", "invalid_response");
+      }
+      return value;
+    });
+  }
+
   async function listPublishedProfiles(limit = 40) {
     const count = Math.min(Math.max(Math.trunc(Number(limit)) || 40, 1), 100);
     const columns = "username,published_at,nickname:settings->>nickname,description:settings->>description,avatar:settings->>avatar,background:settings->>background,backgroundType:settings->>backgroundType,accent:settings->>accentColor,gradient:settings->>nicknameGradient,gradientStart:settings->>nicknameGradientStart,gradientEnd:settings->>nicknameGradientEnd";
@@ -964,5 +1016,5 @@
     });
   }
 
-  window.IwtxzBackend = Object.freeze({ isConfigured, request, getPublishedProfile, listPublishedProfiles, recordProfileView, getReferralBadges });
+  window.IwtxzBackend = Object.freeze({ isConfigured, request, getPublishedProfile, listPublishedProfiles, recordProfileView, recordProfileVisit, listProfileLeaderboard, getAccountLevel, getReferralBadges });
 })();

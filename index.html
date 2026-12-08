@@ -7,14 +7,14 @@
   <meta name="description" content="Твоя страница iwtxz: аватар, музыка, фон и ссылки.">
   <link rel="icon" type="image/png" href="img/tree.png">
   <link rel="preload" href="font/minecraft.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="builder.css?v=b10f233f5a37">
+  <link rel="stylesheet" href="builder.css?v=a9888ec9bd03">
   <title>Личный кабинет · iwtxz</title>
   <script src="profile-links.js?v=40c61c4a7df8" defer></script>
   <script src="vendor/supabase-2.102.0.min.js" defer></script>
   <script src="backend-config.js?v=1353af5aba7d" defer></script>
-  <script src="backend-client.js?v=dd9998d31c15" defer></script>
+  <script src="backend-client.js?v=6e1665f7d941" defer></script>
   <script src="profile-decorations.js?v=f054d93c0896" defer></script>
-  <script src="profile-features.js?v=612e9198ee62" defer></script>
+  <script src="profile-features.js?v=1f35238cab69" defer></script>
   <script src="music-library.js?v=2fab4296d8bb" defer></script>
   <script src="music-services.js?v=bf573127bff9" defer></script>
   <script src="music-catalog-data.js?v=920cd10922e5" defer></script>
@@ -31,9 +31,9 @@
   <script src="site-chrome.js?v=c3c36e0f1f7e" defer></script>
   <script src="telegram-notification.js?v=3" defer></script>
   <script src="referral-auth.js?v=49d57b05af13" defer></script>
-  <script src="builder.js?v=ba584f194f28" defer></script>
+  <script src="builder.js?v=43dec861f0d2" defer></script>
   <script src="builder-discord-dialog.js?v=f038935de49e" defer></script>
-  <link rel="stylesheet" href="profile-features.css?v=cd98ee312d30">
+  <link rel="stylesheet" href="profile-features.css?v=b712a5b14e73">
   <link rel="stylesheet" href="music-services.css?v=7c729d89a2af">
   <link rel="stylesheet" href="profile-scene.css?v=be067a7a4e19">
   <link rel="stylesheet" href="profile-layout.css?v=bb8e4705f11e">
@@ -49,6 +49,7 @@
 <body class="auth-locked editor-simple">
   <header class="topbar">
     <a class="brand" href="index.html">iwtxz</a>
+    <a class="button small top-ranking-link" href="assets/top.html">Топ профилей ↗</a>
     <div class="row account-controls hidden" id="accountControls"><span id="userLine" class="muted"></span><button class="button small" id="logoutButton" type="button">Выйти</button></div>
   </header>
   <main class="workspace">
@@ -67,7 +68,7 @@
     </section>
 
     <aside class="sidebar requires-auth" aria-label="Разделы кабинета">
-      <div class="panel account-summary"><img id="accountAvatar" class="account-avatar" src="img/tree.png" alt=""><div><strong id="accountName"></strong><span class="hint">Моя страница</span></div></div>
+      <div class="panel account-summary"><img id="accountAvatar" class="account-avatar" src="img/tree.png" alt=""><div><strong id="accountName"></strong><span class="hint">Моя страница</span><span class="account-level" id="accountLevel" role="status">Уровень · —</span></div></div>
       <nav class="settings-nav" aria-label="Настройки страницы">
         <button class="nav-button active" data-section="profile" type="button" aria-current="page" title="Аватар, ник, описание, просмотры и вкладка"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg><span class="tab-label">Профиль</span></button>
         <button class="nav-button" data-section="effects" type="button" title="Живой фон и курсор"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg><span class="tab-label">Эффекты</span></button>
@@ -943,11 +944,48 @@
         <section class="settings-section hidden" data-settings-section="appearance" aria-labelledby="appearanceHeading">
           <header class="section-head"><span class="section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/></svg></span><div><h2 id="appearanceHeading">Оформление</h2><p class="section-description">Общий вид страницы: размер аватарки, фон, цвета и шрифт.</p></div></header>
           <div class="settings-group"><div class="group-head"><h3>Фон</h3><p class="hint">Картинка, GIF или видео за карточкой профиля.</p></div>
+          <label class="checkbox-field"><input id="timeTheme" type="checkbox"><span>Менять атмосферу по времени Москвы</span></label><p class="hint">Утро, день, вечер и ночь: мягкое освещение поверх твоего фона.</p>
           <div class="upload-card"><div class="upload-details"><label for="backgroundFile">Фон страницы</label><input id="backgroundFile" data-upload="background" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm"><span class="hint" data-file-note="background">Картинки сжимаются автоматически · GIF и видео до 4 МБ</span></div><button type="button" class="text-button" data-remove="background">Убрать</button></div>
           <details class="url-details"><summary>Или указать ссылку на фон</summary><label class="field">Ссылка<input id="backgroundUrl" data-asset-url="background" type="url" placeholder="https://…"></label><label class="field">Тип фона<select id="backgroundType"><option value="image">Картинка / GIF</option><option value="video">Видео</option></select></label></details>
           <label class="field range-field">Затемнение фона<output for="backgroundDim" id="backgroundDimValue">58%</output><input id="backgroundDim" type="range" min="0" max="85" value="58"></label></div>
           <div class="settings-group"><div class="group-head"><h3>Цвет и шрифт</h3><p class="hint">Акцентный цвет и шрифт, которым набрана твоя страница.</p></div>
           <div class="form-grid"><label class="field">Цвет акцента страницы<input id="accentColor" type="color" value="#f5f5f7"></label><label class="field">Шрифт страницы<select id="font"><option value="minecraft">Minecraft</option><option value="system">Обычный</option><option value="custom">Свой шрифт</option></select><span class="hint">Меняет превью и твою страницу. Кабинет остаётся в Minecraft.</span></label></div>
+          <div class="font-library" id="fontLibrary" aria-label="Библиотека шрифтов">
+            <h3>Библиотека шрифтов</h3><p class="hint">Выбери шрифт для страницы. Все варианты поддерживают кириллицу.</p>
+            <label class="field">Поиск шрифтов<input id="fontSearch" type="search" placeholder="Например, Manrope" autocomplete="off"></label>
+            <p class="hint" id="fontSearchCount" role="status" aria-live="polite"></p>
+            <div class="font-library-grid">
+              <button type="button" class="font-library-item" data-library-font="manrope" aria-pressed="false"><span class="font-sample manrope">Привет, мир!</span><span>Manrope</span></button>
+              <button type="button" class="font-library-item" data-library-font="comfortaa" aria-pressed="false"><span class="font-sample comfortaa">Привет, мир!</span><span>Comfortaa</span></button>
+              <button type="button" class="font-library-item" data-library-font="literata" aria-pressed="false"><span class="font-sample literata">Привет, мир!</span><span>Literata</span></button>
+              <button type="button" class="font-library-item" data-library-font="rubik" aria-pressed="false"><span class="font-sample rubik">Привет, мир!</span><span>Rubik</span></button>
+              <button type="button" class="font-library-item" data-library-font="montserrat" aria-pressed="false"><span class="font-sample montserrat">Привет, мир!</span><span>Montserrat</span></button>
+              <button type="button" class="font-library-item" data-library-font="opensans" aria-pressed="false"><span class="font-sample opensans">Привет, мир!</span><span>Open Sans</span></button>
+              <button type="button" class="font-library-item" data-library-font="ptserif" aria-pressed="false"><span class="font-sample ptserif">Привет, мир!</span><span>PT Serif</span></button>
+              <button type="button" class="font-library-item" data-library-font="ptsans" aria-pressed="false"><span class="font-sample ptsans">Привет, мир!</span><span>PT Sans</span></button>
+              <button type="button" class="font-library-item" data-library-font="notosans" aria-pressed="false"><span class="font-sample notosans">Привет, мир!</span><span>Noto Sans</span></button>
+              <button type="button" class="font-library-item" data-library-font="roboto" aria-pressed="false"><span class="font-sample roboto">Привет, мир!</span><span>Roboto</span></button>
+              <button type="button" class="font-library-item" data-library-font="lora" aria-pressed="false"><span class="font-sample lora">Привет, мир!</span><span>Lora</span></button>
+              <button type="button" class="font-library-item" data-library-font="merriweather" aria-pressed="false"><span class="font-sample merriweather">Привет, мир!</span><span>Merriweather</span></button>
+              <button type="button" class="font-library-item" data-library-font="oswald" aria-pressed="false"><span class="font-sample oswald">Привет, мир!</span><span>Oswald</span></button>
+              <button type="button" class="font-library-item" data-library-font="raleway" aria-pressed="false"><span class="font-sample raleway">Привет, мир!</span><span>Raleway</span></button>
+              <button type="button" class="font-library-item" data-library-font="bitter" aria-pressed="false"><span class="font-sample bitter">Привет, мир!</span><span>Bitter</span></button>
+              <button type="button" class="font-library-item" data-library-font="inter" aria-pressed="false"><span class="font-sample inter">Привет, мир!</span><span>Inter</span></button>
+              <button type="button" class="font-library-item" data-library-font="play" aria-pressed="false"><span class="font-sample play">Привет, мир!</span><span>Play</span></button>
+              <button type="button" class="font-library-item" data-library-font="russoone" aria-pressed="false"><span class="font-sample russoone">Привет, мир!</span><span>Russo One</span></button>
+              <button type="button" class="font-library-item" data-library-font="exo2" aria-pressed="false"><span class="font-sample exo2">Привет, мир!</span><span>Exo 2</span></button>
+              <button type="button" class="font-library-item" data-library-font="caveat" aria-pressed="false"><span class="font-sample caveat">Привет, мир!</span><span>Caveat</span></button>
+              <button type="button" class="font-library-item" data-library-font="jura" aria-pressed="false"><span class="font-sample jura">Привет, мир!</span><span>Jura</span></button>
+              <button type="button" class="font-library-item" data-library-font="ibmplexsans" aria-pressed="false"><span class="font-sample ibmplexsans">Привет, мир!</span><span>IBM Plex Sans</span></button>
+              <button type="button" class="font-library-item" data-library-font="nunito" aria-pressed="false"><span class="font-sample nunito">Привет, мир!</span><span>Nunito</span></button>
+              <button type="button" class="font-library-item" data-library-font="firasans" aria-pressed="false"><span class="font-sample firasans">Привет, мир!</span><span>Fira Sans</span></button>
+              <button type="button" class="font-library-item" data-library-font="cormorantgaramond" aria-pressed="false"><span class="font-sample cormorantgaramond">Привет, мир!</span><span>Cormorant Garamond</span></button>
+              <button type="button" class="font-library-item" data-library-font="vollkorn" aria-pressed="false"><span class="font-sample vollkorn">Привет, мир!</span><span>Vollkorn</span></button>
+              <button type="button" class="font-library-item" data-library-font="mulish" aria-pressed="false"><span class="font-sample mulish">Привет, мир!</span><span>Mulish</span></button>
+              <button type="button" class="font-library-item" data-library-font="spectral" aria-pressed="false"><span class="font-sample spectral">Привет, мир!</span><span>Spectral</span></button>
+            </div>
+            <p class="hint">Выбор заменит текущий шрифт страницы. Свой файл можно загрузить снова ниже.</p>
+          </div>
           <div class="upload-card"><span class="font-file-icon" aria-hidden="true">Aa</span><div class="upload-details"><label for="customFontFile">Свой шрифт</label><input id="customFontFile" data-upload="customFont" type="file" accept=".woff,.woff2,.ttf,.otf,font/woff,font/woff2,font/ttf,font/otf"><span class="hint" data-file-note="customFont">WOFF, WOFF2, TTF или OTF · до 4 МБ</span></div><button type="button" class="text-button" data-remove="customFont">Убрать</button></div>
           <details class="url-details"><summary>Или указать ссылку на шрифт</summary><label class="field">Прямая ссылка на файл<input id="customFontUrl" data-asset-url="customFont" type="url" placeholder="https://…/font.woff2"></label><span class="hint">Сервер со шрифтом должен разрешать загрузку с других сайтов.</span></details>
           <p class="hint" id="customFontStatus" role="status" aria-live="polite"></p></div>
@@ -961,6 +999,7 @@
           <label class="field">Название трека<input id="musicTitle" maxlength="80" placeholder="Исполнитель — название"></label>
           <div class="upload-card"><img id="coverThumbnail" class="cover-thumbnail" src="img/tree.png" alt="Обложка трека"><div class="upload-details"><label for="musicCoverFile">Обложка</label><input id="musicCoverFile" data-upload="musicCover" type="file" accept="image/png,image/jpeg,image/gif,image/webp"><span class="hint" data-file-note="musicCover">Картинки сжимаются автоматически · GIF до 4 МБ</span></div><button type="button" class="text-button" data-remove="musicCover">Убрать</button></div>
           <label class="checkbox-field"><input id="musicLoop" type="checkbox" checked><span>Повторять трек</span></label>
+          <label class="checkbox-field"><input id="musicReactive" type="checkbox"><span>Свечение профиля под музыку</span></label><p class="hint">Реакция работает с файлами сайта и библиотеки; внешние аудиоссылки и встроенные плееры могут не поддерживаться. При уменьшении движения эффект отключён.</p>
           </div>
 
           <div class="settings-group music-player-settings"><div class="group-head"><h3>Плеер</h3><p class="hint">Как плеер выглядит на твоей странице.</p></div>          <label class="field">Вид плеера<select id="musicPlayerStyle"><option value="classic">Классический</option><option value="compact">Компактный</option></select></label>

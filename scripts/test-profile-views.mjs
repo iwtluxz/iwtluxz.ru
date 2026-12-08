@@ -4,15 +4,16 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 const source=await readFile(new URL('../profile-features.js',import.meta.url),'utf8');
 const visitor='10000000-0000-4000-8000-000000000001';
-function fixture({blockedStorage=false}={}){
+function fixture({blockedStorage=false,ranking=false}={}){
   const nodes=[],calls=[],requests=[],events=[],storage=new Map();
   const element=tag=>({tagName:tag.toUpperCase(),dataset:{},children:[],style:{values:new Map(),setProperty(key,value){this.values.set(key,value);}},classList:{add(){},contains(){return false;}},setAttribute(key,value){this[key]=value;},append(...children){this.children.push(...children);},addEventListener(){},textContent:''});
-  const description=element('p');
-  const document={readyState:'loading',addEventListener(){},querySelector:selector=>selector.includes('.profile-description')?description:null,querySelectorAll:()=>[],createElement:element,createElementNS:(_,tag)=>element(tag),body:{append:node=>nodes.push(node)}};
+  const description=element('p'), row={after(node){this.level=node;}};
+  const document={readyState:'loading',addEventListener(){},querySelector:selector=>selector.includes('.profile-description')?description:selector==='.iwtxz-name-row'?row:null,querySelectorAll:()=>[],createElement:element,createElementNS:(_,tag)=>element(tag),body:{append:node=>nodes.push(node)}};
   const window={parent:null,localStorage:{getItem(key){if(blockedStorage)throw new Error('blocked');return storage.get(key)||null;},setItem(key,value){if(blockedStorage)throw new Error('blocked');storage.set(key,value);}},crypto:{randomUUID:()=>visitor},IwtxzBackend:{isConfigured:()=>true,recordProfileView(owner,id){calls.push({owner,id});return new Promise((resolve,reject)=>requests.push({resolve,reject}));}},dispatchEvent:event=>events.push(event.type)};
+  if(ranking)window.IwtxzBackend.recordProfileVisit=(owner,id)=>{calls.push({owner,id});return new Promise((resolve,reject)=>requests.push({resolve,reject}));};
   window.parent=window;
   vm.runInNewContext(source,{window,document,URL,URLSearchParams,Map,CustomEvent:class{constructor(type){this.type=type;}},console:{warn(){}},location:{search:''}});
-  return {api:window.IwtxzProfileFeatures,nodes,calls,requests,events,storage,node:()=>nodes[0],settle:()=>new Promise(resolve=>setImmediate(resolve))};
+  return {api:window.IwtxzProfileFeatures,nodes,calls,requests,events,storage,row,node:()=>nodes[0],settle:()=>new Promise(resolve=>setImmediate(resolve))};
 }
 test('eye/text, size and color preserve a single counter request and count across toggles',async()=>{
   const page=fixture(),site={owner:'alice',showProfileViews:true};
@@ -37,4 +38,11 @@ test('an old async count cannot replace a different owner and blocked storage ke
 test('a server-disabled counter stays hidden; errors use an accessible neutral placeholder',async()=>{
   const page=fixture();page.api.showProfileViews({owner:'alice',showProfileViews:true});await page.settle();page.requests[0].resolve(null);await page.settle();assert.equal(page.node().hidden,true);page.api.showProfileViews({owner:'alice',showProfileViews:true});assert.equal(page.node().hidden,true);
   page.api.showProfileViews({owner:'bob',showProfileViews:true});await page.settle();page.requests[1].reject(new Error('offline'));await page.settle();assert.equal(page.node().children[2].textContent,'—');assert.equal(page.node()['aria-label'],'Просмотры недоступны');
+});
+test('hidden counters still record visits and show the account level without exposing totals',async()=>{
+  const page=fixture({ranking:true});page.api.showProfileViews({owner:'alice',showProfileViews:false});await page.settle();
+  assert.equal(page.node().hidden,true);assert.equal(page.calls.length,1);
+  page.requests[0].resolve({views:null,level:3});await page.settle();
+  assert.equal(page.node().hidden,true);assert.equal(page.row.level.hidden,false);assert.equal(page.row.level.textContent,'Уровень 3');
+  page.api.showProfileViews({owner:'alice',showProfileViews:false});await page.settle();assert.equal(page.calls.length,1);
 });

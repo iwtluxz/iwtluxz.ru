@@ -84,3 +84,16 @@ body .iwtxz-description-gradient[data-description-animation="gradient"] { --desc
 @keyframes iwtxz-description-gradient { from { background-position: 0% 50%; } to { background-position: 300% 50%; } }
 @media (max-width: 600px) { .iwtxz-socials { gap: 5px; } .iwtxz-socials .social-link { width: 40px; height: 40px; padding: 8px; } .iwtxz-socials .social-link img { width: 25px; height: 25px; } .iwtxz-join-prompt { right: 16px; bottom: 108px; } }
 
+.iwtxz-time-overlay { position: fixed; inset: 0; z-index: -1; pointer-events: none; transition: background 1s ease; }
+body[data-time-theme="morning"] .iwtxz-time-overlay { background: linear-gradient(145deg, #f8bd7733, transparent 60%, #ad87c322); }
+body[data-time-theme="day"] .iwtxz-time-overlay { background: linear-gradient(145deg, #dcefff25, transparent 65%); }
+body[data-time-theme="evening"] .iwtxz-time-overlay { background: linear-gradient(145deg, #cf74902e, transparent 55%, #7661d02b); }
+body[data-time-theme="night"] .iwtxz-time-overlay { background: linear-gradient(145deg, #20286155, transparent 70%, #251d4a3b); }
+body.iwtxz-music-reacting .profile-avatar-frame, body.iwtxz-music-reacting .avatar {
+  box-shadow: 0 0 calc(10px + 40px * var(--music-energy, 0)) rgba(225, 216, 255, calc(.12 + .48 * var(--music-energy, 0)));
+}
+.iwtxz-ambient-status { position: fixed; left: 50%; bottom: 105px; z-index: 4; width: min(400px, calc(100vw - 32px)); transform: translateX(-50%); color: #e6d9e8; font: 11px/1.5 "Segoe UI", sans-serif; text-align: center; }
+.iwtxz-ambient-status[hidden] { display: none; }
+.iwtxz-account-level { display: inline-flex; align-items: center; padding: 5px 10px; border: 1px solid #ffffff3a; border-radius: 999px; background: #08080bbd; color: #eee8ff; font-size: 10px; letter-spacing: .03em; box-shadow: 0 0 18px #9f8bff24; }
+.iwtxz-account-level[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .iwtxz-time-overlay { transition: none; } }

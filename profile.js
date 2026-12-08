@@ -9,6 +9,7 @@
   const backgroundVideo = byId("backgroundVideo");
   const backgroundImage = byId("backgroundImage");
   const player = byId("musicPlayer");
+  const ambient = window.IwtxzProfileFeatures?.createAmbient?.(audio, player);
   const seek = byId("musicSeek");
   const volume = byId("musicVolume");
   const volumeControl = volume.closest(".music-volume");
@@ -249,7 +250,9 @@
       music: assetUrl(input.music, "music")
     };
     const firstRender = !currentSite;
-    const sourceChanged = (audio.getAttribute("src")||"") !== (window.IwtxzMusicServices?.source(site.music)?"":site.music);
+    const isService = Boolean(window.IwtxzMusicServices?.source(site.music));
+    const corsChanged = ambient?.configure(site, site.music, isService);
+    const sourceChanged = corsChanged || (audio.getAttribute("src")||"") !== (isService?"":site.music);
     const ownerChanged = currentSite?.owner !== site.owner;
     currentSite = site;
     if (ownerChanged) loadReferral(site.owner);
