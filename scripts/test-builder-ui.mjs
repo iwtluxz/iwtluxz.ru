@@ -111,6 +111,7 @@ test("ambient settings are saved and an unconfirmed setting cannot be published"
     if (path.endsWith("/publish")) { published = true; return { ok: true }; }
     return response(path);
   });
+
   try {
     await ui.submit();
     ui.elements.get("timeTheme").checked = true;
@@ -119,6 +120,30 @@ test("ambient settings are saved and an unconfirmed setting cannot be published"
     assert.equal(published, false);
     assert.match(ui.elements.get("editorStatus").textContent, /реакцию на музыку/);
     assert.equal(ui.elements.get("musicReactive").checked, true);
+  } finally { ui.close(); }
+});
+
+test("level visibility and glow colors are sent and verified before publishing", async () => {
+  let published = false;
+  const ui = loadBuilder(async (path, options) => {
+    if (path.endsWith("/save")) {
+      const saved = JSON.parse(options.body).site;
+      assert.equal(saved.showProfileLevel, false);
+      assert.equal(saved.musicGlowColor, "#123456");
+      assert.equal(saved.profileLevelColor, "#abcdef");
+      return { site: { ...saved, showProfileLevel: true } };
+    }
+    if (path.endsWith("/publish")) { published = true; return { ok: true }; }
+    return response(path);
+  });
+  try {
+    await ui.submit();
+    ui.elements.get("showProfileLevel").checked = false;
+    ui.elements.get("musicGlowColor").value = "#123456";
+    ui.elements.get("profileLevelColor").value = "#abcdef";
+    await ui.elements.get("publishButton").fire("click");
+    assert.equal(published, false);
+    assert.match(ui.elements.get("editorStatus").textContent, /показ уровня/);
   } finally { ui.close(); }
 });
 
@@ -262,15 +287,15 @@ test("login and generic profile templates do not preload the 4 MB default avatar
 });
 
 test("cached markup missing new controls is refreshed before starting authentication",()=>{
-  for (const id of ["profileScale", "editorModeAdvanced", "nicknameGradientFlow", "descriptionColor", "showProfileViews", "discordBadgeLimit", "timeTheme", "musicReactive", "fontSearch"]) {
+  for (const id of ["profileScale", "editorModeAdvanced", "nicknameGradientFlow", "descriptionColor", "showProfileViews", "discordBadgeLimit", "timeTheme", "musicReactive", "musicGlowColor", "showProfileLevel", "profileLevelColor", "fontSearch"]) {
     let calls=0;const ui=loadBuilder(()=>{calls++;return Promise.resolve({});},'', [id]);
-    try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-profile-ambient');}finally{ui.close();}
+    try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-profile-colors');}finally{ui.close();}
   }
 });
 
 test('a cached restricted badge picker refreshes before authentication instead of breaking free selection',()=>{
   let calls=0;const ui=loadBuilder(()=>{calls++;return Promise.resolve({});},'',[],true);
-  try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-profile-ambient');}finally{ui.close();}
+  try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-profile-colors');}finally{ui.close();}
 });
 
 test("editor modes preserve hidden settings and remember the selected mode", async () => {

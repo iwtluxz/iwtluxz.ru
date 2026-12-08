@@ -61,3 +61,14 @@ test("music reaction measures audio without rerouting playback and respects moti
   assert.match(f.note.textContent, /внешней ссылки/);
   assert.equal(f.audio.getAttribute("crossorigin"), null);
 });
+
+test("music glow color updates safely without restarting audio", async () => {
+  const f = fixture();
+  f.ambient.configure({ musicReactive: true, musicGlowColor: "#1280ff" }, "/sound/test.mp3", false);
+  f.audio.paused = false; f.audioEvents.playing(); await Promise.resolve();
+  f.ambient.configure({ musicReactive: true, musicGlowColor: "#ff0000" }, "/sound/test.mp3", false);
+  assert.equal(f.styles.get("--music-glow-rgb"), "255 0 0");
+  assert.equal(f.classes.has("iwtxz-music-reacting"), true);
+  f.ambient.configure({ musicGlowColor: "red" }, "", false);
+  assert.equal(f.styles.get("--music-glow-rgb"), "225 216 255");
+});

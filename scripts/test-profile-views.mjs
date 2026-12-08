@@ -46,3 +46,20 @@ test('hidden counters still record visits and show the account level without exp
   assert.equal(page.node().hidden,true);assert.equal(page.row.level.hidden,false);assert.equal(page.row.level.textContent,'Уровень 3');
   page.api.showProfileViews({owner:'alice',showProfileViews:false});await page.settle();assert.equal(page.calls.length,1);
 });
+test('level visibility and color update during and after a visit without affecting counting',async()=>{
+  const page=fixture({ranking:true});
+  page.api.showProfileViews({owner:'alice',showProfileLevel:true});await page.settle();
+  page.api.showProfileViews({owner:'alice',showProfileLevel:false,profileLevelColor:'#123456'});
+  page.requests[0].resolve({views:null,level:3});await page.settle();
+  assert.equal(page.row.level.hidden,true);
+  assert.equal(page.row.level.style.values.get('--level-color'),'#123456');
+  page.api.showProfileViews({owner:'alice',showProfileLevel:true,profileLevelColor:'invalid'});
+  assert.equal(page.row.level.hidden,false);
+  assert.equal(page.row.level.textContent,'Уровень 3');
+  assert.equal(page.row.level.style.values.get('--level-color'),'#eee8ff');
+  assert.equal(page.calls.length,1);
+  page.api.showProfileViews({owner:'alice',showProfileLevel:false},{preview:true});
+  assert.equal(page.row.level.hidden,true);
+  page.api.showProfileViews({owner:'alice',showProfileLevel:true},{preview:true});
+  assert.equal(page.row.level.hidden,false);
+});

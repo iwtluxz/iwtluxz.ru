@@ -5,6 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 const setup = await readFile(new URL("../supabase/setup.sql", import.meta.url), "utf8");
 const migration = await readFile(new URL("../supabase/migrations/20261208_profile_ambient_and_rankings.sql", import.meta.url), "utf8");
+const appearanceMigration = await readFile(new URL("../supabase/migrations/20261208_profile_level_appearance.sql", import.meta.url), "utf8");
 const alice = "967385a2-8f95-4499-97b1-8ff92d973cfe";
 const bob = "967385a2-8f95-4499-97b1-8ff92d973caa";
 const one = "10000000-0000-4000-8000-000000000001";
@@ -26,7 +27,8 @@ test("ambient settings, private visit counting, levels and calendar rankings", a
     `);
     const marker = "-- Apply after 20261117_profile_catalog_and_layout.sql. Existing profiles are not rewritten.";
     assert.ok(setup.includes(marker));
-    assert.ok(setup.endsWith(migration));
+    assert.ok(setup.includes(migration));
+    assert.ok(setup.endsWith(appearanceMigration));
     await db.exec(setup.slice(0, setup.lastIndexOf(marker)));
     await db.query("insert into auth.users(id,email,raw_user_meta_data) values ($1,'alice@accounts.iwtxz.ru','{\"username\":\"alice\"}'),($2,'bob@accounts.iwtxz.ru','{\"username\":\"bob\"}')", [alice, bob]);
     await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${alice}',false);`);
@@ -34,15 +36,31 @@ test("ambient settings, private visit counting, levels and calendar rankings", a
     await db.exec("select public.builder_publish_profile(); reset role;");
     const before = (await db.query("select settings from public.profile_published where username='alice'")).rows;
     await db.exec(migration); await db.exec(migration);
+    await db.exec(appearanceMigration); await db.exec(appearanceMigration);
     assert.deepEqual((await db.query("select settings from public.profile_published where username='alice'")).rows, before);
     await t.test("new controls round-trip and reject non-booleans", async () => {
       await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${alice}',false);`);
       const saved = await db.query("select public.builder_save_profile($1::jsonb) value", [JSON.stringify({ nickname: "Alice", timeTheme: true, musicReactive: true })]);
       assert.equal(saved.rows[0].value.timeTheme, true);
       assert.equal(saved.rows[0].value.musicReactive, true);
+      assert.equal(saved.rows[0].value.showProfileLevel, true);
+      assert.equal(saved.rows[0].value.musicGlowColor, "#e1d8ff");
+      assert.equal(saved.rows[0].value.profileLevelColor, "#eee8ff");
       await assert.rejects(db.query("select public.builder_save_profile($1::jsonb)", [JSON.stringify({ timeTheme: "true" })]), e => e.code === "22023");
       await db.exec("select public.builder_publish_profile(); reset role;");
       assert.equal((await db.query("select settings from public.profile_published where username='alice'")).rows[0].settings.musicReactive, true);
+    });
+    await t.test("level visibility and colors persist and invalid settings are rejected", async () => {
+      await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${alice}',false);`);
+      const saved = (await db.query("select public.builder_save_profile($1::jsonb) value", [JSON.stringify({showProfileLevel:false,musicGlowColor:"#AB12CD",profileLevelColor:"#123456"})])).rows[0].value;
+      assert.equal(saved.showProfileLevel, false);
+      assert.equal(saved.musicGlowColor, "#ab12cd");
+      assert.equal(saved.profileLevelColor, "#123456");
+      for (const invalid of [{showProfileLevel:"false"}, {musicGlowColor:"red"}, {profileLevelColor:"#zzzzzz"}]) {
+        await assert.rejects(db.query("select public.builder_save_profile($1::jsonb)", [JSON.stringify(invalid)]), e => e.code === "22023");
+      }
+      await db.exec("select public.builder_publish_profile(); reset role;");
+      assert.equal((await db.query("select settings from public.profile_published where username='alice'")).rows[0].settings.showProfileLevel, false);
     });
     await t.test("hidden counters still count, duplicate visitors do not inflate period ranks", async () => {
       await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${bob}',false);`);

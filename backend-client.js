@@ -869,6 +869,11 @@
       const hasFeatures = (site.nicknameAnimation && site.nicknameAnimation !== "none") || (site.avatarDecoration && site.avatarDecoration !== "none") || newSocials.some(key => Boolean(site[key]));
       let settingsCapabilities;
       const loadCapabilities=()=>settingsCapabilities ||= Promise.resolve(getClient().rpc('builder_capabilities'));
+      const appearanceDefaults = { musicGlowColor: "#e1d8ff", showProfileLevel: true, profileLevelColor: "#eee8ff" };
+      if (Object.entries(appearanceDefaults).some(([key, value]) => site[key] !== undefined && site[key] !== value)) {
+        const capabilities = await loadCapabilities();
+        if (capabilities.error || capabilities.data?.profileAmbientAppearance !== true) throw error(503, "Для цвета свечения и настроек уровня нужно обновить базу. Выбор остался в редакторе.", "backend_features_update_required");
+      }
       if (site.timeTheme === true || site.musicReactive === true) {
         const capabilities = await loadCapabilities();
         if (capabilities.error || capabilities.data?.profileAmbientAndRankings !== true) throw error(503, "Для темы и реакции на музыку нужно обновить базу. Выбор остался в редакторе.", "backend_features_update_required");

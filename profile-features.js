@@ -299,6 +299,8 @@
     return {
       configure(site, value, isEmbedded) {
         settings = site || {}; music = value || ""; embedded = Boolean(isEmbedded);
+        const color = /^#[0-9a-f]{6}$/i.test(settings.musicGlowColor || "") ? settings.musicGlowColor : "#e1d8ff";
+        document.documentElement.style.setProperty("--music-glow-rgb", [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)).join(" "));
         theme();
         if (settings.timeTheme && !timer) timer = setInterval(theme, 60000);
         else if (!settings.timeTheme && timer) { clearInterval(timer); timer = null; }
@@ -316,7 +318,7 @@
     };
   }
 
-  let viewsNode, viewsOwner, viewsValue, viewsIcon, viewsLabel, levelNode, viewsCount='…', viewsError=false, viewsUnavailable=false;
+  let viewsNode, viewsOwner, viewsValue, viewsIcon, viewsLabel, levelNode, levelValue, showLevel=true, viewsCount='…', viewsError=false, viewsUnavailable=false;
   const viewVisitors=new Map();
   function showProfileViews(site, { preview = false } = {}) {
     if (!document.querySelector(".profile-description, main.panel .tagline")) return;
@@ -344,6 +346,11 @@
         row.after(levelNode);
       }
     }
+    showLevel = site.showProfileLevel !== false;
+    if (levelNode) {
+      levelNode.style.setProperty('--level-color', /^#[0-9a-f]{6}$/i.test(site.profileLevelColor || '') ? site.profileLevelColor : '#eee8ff');
+      levelNode.hidden = !showLevel || !levelValue;
+    }
     viewsNode.hidden = site.showProfileViews !== true || (!preview && viewsOwner === site.owner && viewsUnavailable);
     viewsNode.dataset.viewsStyle=site.profileViewsStyle==='eye'?'eye':'text';
     const size=Number(site.profileViewsSize);
@@ -356,11 +363,11 @@
       viewsNode.title=viewsError?'Просмотры недоступны':'';
       notify();
     };
-    if (preview) { if (levelNode) { levelNode.textContent = "Уровень · —"; levelNode.hidden = false; } viewsCount='—';viewsError=false;draw();return; }
+    if (preview) { if (levelNode) { levelNode.textContent = "Уровень · —"; levelNode.hidden = !showLevel; } viewsCount='—';viewsError=false;draw();return; }
     if (viewsNode.hidden && typeof window.IwtxzBackend?.recordProfileVisit !== "function") { notify(); return; }
     const owner = site.owner;
     if (owner === viewsOwner) { draw();return; }
-    viewsOwner = owner;viewsCount='…';viewsError=false;viewsUnavailable=false;draw();
+    viewsOwner = owner;levelValue=null;if(levelNode)levelNode.hidden=true;viewsCount='…';viewsError=false;viewsUnavailable=false;draw();
     Promise.resolve().then(() => {
       const key = 'iwtxz-profile-visitor:'+owner;
       let visitor=viewVisitors.get(owner);
@@ -377,7 +384,8 @@
     }).then(result => {
       if (viewsOwner !== owner) return;
       if (levelNode) {
-        levelNode.hidden = !result?.level;
+        levelValue = result?.level || null;
+        levelNode.hidden = !showLevel || !levelValue;
         if (result?.level) levelNode.textContent = `Уровень ${result.level}`;
       }
       if (result?.views === null || !result) { viewsUnavailable=true;viewsNode.hidden=true;notify();return; }

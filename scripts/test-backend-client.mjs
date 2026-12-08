@@ -81,7 +81,7 @@ function load(overrides = {}) {
       if (state.rpcError) return { data: null, error: state.rpcError };
       if (name === "builder_capabilities") return state.oldCustomizationServer
         ? { data: null, error: { code: "PGRST202" } }
-        : { data: { profileSettingsVersion: state.oldEffectsServer ? 2 : state.oldInteractiveServer ? 3 : state.oldLayoutServer ? 4 : state.oldFreeLayoutServer ? 5 : state.oldEditorV2Server ? 6 : 7,editorV2:!state.oldEditorV2Server, freeLayout:!state.oldFreeLayoutServer, profileLayout: !state.oldLayoutServer, interactiveEffects: !state.oldInteractiveServer, customFonts: true, profileEffects: !state.oldEffectsServer, discordBadges:state.discordBadgesReady===true, discordBadgeVisibility:state.discordBadgeVisibilityReady===true, profileViewSettings:state.profileViewSettingsReady===true,profileCatalogLayout:state.profileCatalogLayoutReady===true,profileAmbientAndRankings:state.ambientReady===true }, error: null };
+        : { data: { profileSettingsVersion: state.oldEffectsServer ? 2 : state.oldInteractiveServer ? 3 : state.oldLayoutServer ? 4 : state.oldFreeLayoutServer ? 5 : state.oldEditorV2Server ? 6 : 7,editorV2:!state.oldEditorV2Server, freeLayout:!state.oldFreeLayoutServer, profileLayout: !state.oldLayoutServer, interactiveEffects: !state.oldInteractiveServer, customFonts: true, profileEffects: !state.oldEffectsServer, discordBadges:state.discordBadgesReady===true, discordBadgeVisibility:state.discordBadgeVisibilityReady===true, profileViewSettings:state.profileViewSettingsReady===true,profileCatalogLayout:state.profileCatalogLayoutReady===true,profileAmbientAndRankings:state.ambientReady===true,profileAmbientAppearance:state.ambientAppearanceReady===true }, error: null };
       if (name === "profile_record_view") return {data:state.viewCount ?? null,error:null};
       if (name === "profile_record_visit") return state.missingRanking ? { data: null, error: { code: "PGRST202" } } : { data: state.visitResult, error: null };
       if (name === "profile_leaderboard") return { data: state.leaderboardResult, error: null };
@@ -433,6 +433,17 @@ test("ambient settings require migration and rankings reject malformed server da
   const fallback = await legacy.api.recordProfileVisit("alice", "10000000-0000-4000-8000-000000000001");
   assert.equal(fallback.views, 12);
   assert.equal(fallback.level, null);
+});
+
+test("level and glow customization cannot be silently discarded by an older database", async () => {
+  const old = load({ ambientReady: true });
+  for (const site of [{ showProfileLevel: false }, { musicGlowColor: "#123456" }, { profileLevelColor: "#abcdef" }]) {
+    await rejects(old.api.request("/api/builder/sites/save", post({ site })), 503, "backend_features_update_required");
+  }
+  const current = load({ ambientAppearanceReady: true });
+  const settings = { showProfileLevel: false, musicGlowColor: "#123456", profileLevelColor: "#abcdef" };
+  const saved = await current.api.request("/api/builder/sites/save", post({ site: settings }));
+  for (const key of Object.keys(settings)) assert.equal(saved.site[key], settings[key]);
 });
 
 test('catalog decorations, description gradients and view positions require support before saving',async()=>{
