@@ -15,7 +15,7 @@ function setup(dismissed = false, failWrite = false) {
       classList: { add() {} },
       listeners: {},
       append(...children) { this.children = children; },
-      setAttribute() {},
+      setAttribute(name, value) { this[name] = value; },
       addEventListener(name, callback) { this.listeners[name] = callback; },
       contains() { return false; },
       matches() { return false; },
@@ -59,6 +59,9 @@ test("shows on the login page after 5–10 seconds without authentication", () =
   timers.delete(id);
   timer.callback();
   assert.equal(elements.length, 1);
+  const link = elements[0].children[0].children[1].children[2].children[0];
+  assert.equal(link.href, "https://t.me/noiwtxz");
+  assert.equal(link["aria-label"], "Перейти в Telegram канал @noiwtxz");
 });
 
 test("does not show again after opting out", () => {

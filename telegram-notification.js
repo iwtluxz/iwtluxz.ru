@@ -36,10 +36,10 @@
 
     const link = document.createElement('a');
     link.className = 'telegram-notification-link';
-    link.href = 'https://t.me/iwt_su';
+    link.href = 'https://t.me/noiwtxz';
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.setAttribute('aria-label', 'Перейти в Telegram канал @iwt_su');
+    link.setAttribute('aria-label', 'Перейти в Telegram канал @noiwtxz');
     link.innerHTML = `Открыть канал ${arrowIcon}`;
 
     const neverButton = document.createElement('button');

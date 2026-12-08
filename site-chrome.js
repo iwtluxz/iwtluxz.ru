@@ -32,13 +32,13 @@
     if (host) { root.classList.add('site-chrome-in-header'); host.append(root); }
     else { root.classList.add('site-chrome-floating'); document.body.append(root); }
     const telegram = make('a', 'site-project-telegram');
-    telegram.href = 'https://t.me/iwt_su'; telegram.target = '_blank'; telegram.rel = 'noopener noreferrer';
-    telegram.setAttribute('aria-label', 'Telegram проекта iwtxz — @iwt_su'); telegram.title = 'Telegram проекта — @iwt_su';
+    telegram.href = 'https://t.me/noiwtxz'; telegram.target = '_blank'; telegram.rel = 'noopener noreferrer';
+    telegram.setAttribute('aria-label', 'Telegram проекта iwtxz — @noiwtxz'); telegram.title = 'Telegram проекта — @noiwtxz';
     const telegramIcon = icon('telegram'); telegramIcon.classList.add('site-telegram-icon');
     const telegramIconSlot = make('span', 'site-telegram-icon-slot');
     telegramIconSlot.append(telegramIcon);
     const telegramLabel = make('span', 'site-telegram-label');
-    telegramLabel.append(make('strong', '', 'Telegram проекта'), make('span', '', '@iwt_su'));
+    telegramLabel.append(make('strong', '', 'Telegram проекта'), make('span', '', '@noiwtxz'));
     const telegramSurface = make('span', 'site-telegram-surface');
     telegramSurface.append(telegramIconSlot, telegramLabel); telegram.append(telegramSurface);
     let decor, winterButton, musicButton, status, volumeOutput, volume, audio, disposed = false;
