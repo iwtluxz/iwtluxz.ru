@@ -16,12 +16,7 @@
   "primaryGuild": null,
   "avatarDecoration": null,
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
-  "status": "dnd",
-  "activity": {
-    "type": 2,
-    "name": "Dotify",
-    "details": "Last Christmas",
-    "state": "wham!"
-  },
-  "updatedAt": 1796745234775
+  "status": "offline",
+  "activity": null,
+  "updatedAt": 1796768527161
 }
