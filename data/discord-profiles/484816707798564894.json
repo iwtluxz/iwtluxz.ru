@@ -23,8 +23,13 @@
     "skuId": "1252404760448077864"
   },
   "statusText": "ww basedgod life",
-  "status": "offline",
-  "activity": null,
+  "status": "idle",
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "тёмный принц -овердоз (extended concert intro 9lana)",
+    "state": "pahtetik"
+  },
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1796690166815
+  "updatedAt": 1796722037907
 }
