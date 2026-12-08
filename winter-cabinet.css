@@ -1,0 +1,116 @@
+body:not(.auth-locked) {
+  --bg: #090909;
+  --panel: #111;
+  --line: #ffffff19;
+  --text: #f3f3f1;
+  --muted: #a3a3a3;
+  background: radial-gradient(ellipse at 50% -25%, #292929, transparent 55%), #090909;
+  font-family: "Library Manrope", "Segoe UI", sans-serif;
+}
+body:not(.auth-locked) .topbar {
+  min-height: 76px;
+  padding: 16px clamp(20px, 3vw, 44px);
+  border-color: #ffffff1a;
+  background: #0a0a0aeb;
+}
+body:not(.auth-locked) .brand { font-size: 23px; font-weight: 800; letter-spacing: -.08em; }
+body:not(.auth-locked) .brand::after { content: "✳"; margin-left: 9px; color: #aaa; font-size: 12px; }
+body:not(.auth-locked) .top-ranking-link { margin-left: 12px; }
+body:not(.auth-locked) .workspace { gap: 20px; padding: 30px clamp(16px, 2.5vw, 40px) 48px; }
+body:not(.auth-locked) .panel { border: 1px solid #ffffff1c; border-radius: 20px; background: #121212; box-shadow: 0 18px 45px #0003; }
+body:not(.auth-locked) .account-summary { padding: 16px; margin-bottom: 14px; background: #171717; }
+body:not(.auth-locked) .account-avatar { width: 42px; height: 42px; flex-basis: 42px; }
+body:not(.auth-locked) .account-summary strong { font-size: 13px; }
+body:not(.auth-locked) .account-level { color: #bcbcbc; }
+body:not(.auth-locked) .settings-nav { gap: 5px; padding: 8px; border: 1px solid #ffffff16; border-radius: 18px; background: #101010; }
+body:not(.auth-locked) .nav-button { min-height: 46px; border-radius: 12px; color: #aaa; font-size: 12px; font-weight: 600; }
+body:not(.auth-locked) .nav-button:hover { background: #ffffff0b; color: #fff; }
+body:not(.auth-locked) .nav-button.active { border-color: #ffffff1a; background: #292929; color: #fff; }
+body:not(.auth-locked) .nav-button.active:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+body:not(.auth-locked) .nav-button.active::before { left: 0; top: 12px; bottom: 12px; box-shadow: none; }
+body:not(.auth-locked) .panel-heading { padding: 28px 28px 24px; }
+body:not(.auth-locked) .cabinet-eyebrow { display: block; margin-bottom: 9px; color: #8d8d8d; font-size: 9px; font-weight: 800; letter-spacing: .16em; }
+body:not(.auth-locked) .cabinet-eyebrow::before { content: "✳"; margin-right: 8px; color: #f1f1f1; }
+body:not(.auth-locked) .panel-heading h1 { font-size: 28px; font-weight: 800; letter-spacing: -.05em; }
+body:not(.auth-locked) .draft-state { padding: 6px 10px; border: 1px solid #ffffff20; border-radius: 999px; color: #b5b5b5; font-size: 10px; }
+body:not(.auth-locked) .draft-state.unsaved { border-color: #ffffff80; color: #fff; }
+body:not(.auth-locked) .editor-mode,
+body:not(.auth-locked) .page-address,
+body:not(.auth-locked) .published-banner,
+body:not(.auth-locked) .layout-toolbar { border-color: #ffffff16; background: #ffffff04; }
+body:not(.auth-locked) .editor-mode-switch,
+body:not(.auth-locked) .auth-tabs { border-color: #ffffff1b; border-radius: 999px; background: #090909; }
+body:not(.auth-locked) .editor-mode-switch button { border-radius: 999px; }
+body:not(.auth-locked) .settings-section { padding: 26px 26px 8px; }
+body:not(.auth-locked) .section-head { align-items: center; padding-bottom: 20px; border-image: none; border-color: #ffffff18; }
+body:not(.auth-locked) .section-head h2 { font-size: 19px; font-weight: 800; letter-spacing: -.03em; }
+body:not(.auth-locked) .section-description { color: #999; }
+body:not(.auth-locked) .section-icon { width: 42px; height: 42px; flex-basis: 42px; border-color: #ffffff1b; border-radius: 14px; background: #202020; }
+body:not(.auth-locked) .settings-group,
+body:not(.auth-locked) #passwordForm,
+body:not(.auth-locked) .music-library,
+body:not(.auth-locked) .danger-zone { border: 1px solid #ffffff16; border-radius: 16px; background: #191919; }
+body:not(.auth-locked) .settings-group { padding: 20px 20px 4px; }
+body:not(.auth-locked) .settings-group.option-card { padding-bottom: 20px; }
+body:not(.auth-locked) .entity-card > .settings-group { background: #141414; }
+body:not(.auth-locked) .group-head h3,
+body:not(.auth-locked) .option-card-head h3 { font-size: 14px; font-weight: 750; }
+body:not(.auth-locked) .group-head .hint,
+body:not(.auth-locked) .option-card-head .hint { color: #a3a3a3; }
+body:not(.auth-locked) .field { font-size: 12px; font-weight: 600; }
+body:not(.auth-locked) input:not([type="checkbox"]):not([type="range"]):not([type="color"]):not([type="file"]),
+body:not(.auth-locked) select,
+body:not(.auth-locked) textarea { border-color: #ffffff20; border-radius: 10px; background: #0e0e0e; color: #f3f3f1; }
+body:not(.auth-locked) input:focus-visible,
+body:not(.auth-locked) textarea:focus-visible,
+body:not(.auth-locked) select:focus-visible { border-color: #fff; box-shadow: 0 0 0 3px #ffffff18; }
+body:not(.auth-locked) .button { min-height: 42px; padding-inline: 17px; border-color: #ffffff30; border-radius: 999px; background: #ffffff08; font-size: 12px; font-weight: 700; }
+body:not(.auth-locked) .button:hover { border-color: #ffffff75; background: #ffffff15; }
+body:not(.auth-locked) .button.primary { border-color: #f2f2ef; background: #f2f2ef; color: #111; }
+body:not(.auth-locked) .button.primary:hover { border-color: #fff; background: #fff; }
+body:not(.auth-locked) .button.small { min-height: 36px; font-size: 11px; }
+body:not(.auth-locked) .text-button { color: #bababa; }
+body:not(.auth-locked) .text-button:hover { color: #fff; }
+body:not(.auth-locked) .upload-card { padding: 15px; border-color: #ffffff30; border-radius: 12px; background: #111; }
+body:not(.auth-locked) .social-field,
+body:not(.auth-locked) .font-library-item,
+body:not(.auth-locked) .decoration-option,
+body:not(.auth-locked) .library-track,
+body:not(.auth-locked) .badge-options label { border-color: #ffffff18; border-radius: 12px; background: #111; }
+body:not(.auth-locked) .social-field[open],
+body:not(.auth-locked) .social-field.connected,
+body:not(.auth-locked) .font-library-item[aria-pressed="true"],
+body:not(.auth-locked) .decoration-option.selected,
+body:not(.auth-locked) .library-track.selected,
+body:not(.auth-locked) .badge-options label:has(input:checked) { border-color: #ffffffa0; background: #242424; }
+body:not(.auth-locked) .switch-track { background: #303030; border-color: #ffffff24; }
+body:not(.auth-locked) .switch input:checked + .switch-track { background: #f0f0ee; border-color: #f0f0ee; }
+body:not(.auth-locked) .switch input:checked + .switch-track::after { background: #161616; }
+body:not(.auth-locked) .color-chip { border-radius: 12px; background: #101010; }
+body:not(.auth-locked) .preview-heading,
+body:not(.auth-locked) .preview-footer { padding: 16px 18px; background: #171717; }
+body:not(.auth-locked) .preview-heading h2 { font-size: 13px; font-weight: 800; }
+body:not(.auth-locked) .preview-badge { color: #aaa; }
+body:not(.auth-locked) .editor-actions { padding: 22px 26px; border-color: #ffffff1a; }
+body:not(.auth-locked) .site-chrome-button { border-radius: 12px; color: #ccc; background: #171717; }
+body:not(.auth-locked) .iwtxz-site-chrome { font-family: "Library Manrope", "Segoe UI", sans-serif; }
+body:not(.auth-locked).iwtxz-winter .sidebar,
+body:not(.auth-locked).iwtxz-winter .sidebar .nav-button { background-color: transparent; }
+body:not(.auth-locked).iwtxz-winter .sidebar .nav-button.active { background: #292929; }
+body:not(.auth-locked).iwtxz-winter .site-winter-toggle[aria-pressed="true"] { border-color: #ffffff55; color: #fff; background: #292929; }
+body:not(.auth-locked) .site-winter-scene { filter: grayscale(1); }
+@media (max-width: 1180px) {
+  body:not(.auth-locked) .settings-nav { padding: 6px; }
+}
+@media (max-width: 660px) {
+  body:not(.auth-locked) .topbar { padding: 14px 16px; }
+  body:not(.auth-locked) .workspace { padding: 16px 12px 96px; gap: 14px; }
+  body:not(.auth-locked) .panel-heading { padding: 22px 18px; }
+  body:not(.auth-locked) .panel-heading h1 { font-size: 24px; }
+  body:not(.auth-locked) .settings-section { padding: 20px 16px 6px; }
+  body:not(.auth-locked) .settings-group { padding: 16px 14px 3px; }
+  body:not(.auth-locked) .settings-group.option-card { padding-bottom: 16px; }
+  body:not(.auth-locked) .editor-actions { padding: 18px; }
+  body:not(.auth-locked) .settings-nav .nav-button { min-height: 52px; font-size: clamp(7px, 2.2vw, 9px); }
+  body:not(.auth-locked) .nav-button.active::before { left: 14px; right: 14px; top: -7px; bottom: auto; }
+}
