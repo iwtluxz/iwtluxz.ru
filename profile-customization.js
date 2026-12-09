@@ -164,7 +164,10 @@
         const avatarRow = make("div", "iwtxz-discord-details-avatar-row");
         const avatar = make("img", "iwtxz-discord-details-avatar"); avatar.alt = "";
         const name = make("h2", "iwtxz-discord-details-name");
+        const usernameRow = make("div", "iwtxz-discord-details-username-row");
         const username = make("p", "iwtxz-discord-details-username");
+        const guild = make("span", "iwtxz-discord-details-guild");
+        usernameRow.append(username, guild);
         const status = make("p", "iwtxz-discord-details-status");
         avatarRow.append(avatar, status);
         const badges = make("div", "iwtxz-discord-details-badges");
@@ -182,7 +185,7 @@
         });
         close.addEventListener("click", () => detailsDialog.close());
         detailsDialog.addEventListener("click", e => { if (e.target === detailsDialog) detailsDialog.close(); });
-        identity.append(avatarRow, name, username, badges, copy, message, bioHeading, bio, memberHeading, member, integrationsHeading, integrations);
+        identity.append(avatarRow, name, usernameRow, badges, copy, message, bioHeading, bio, memberHeading, member, integrationsHeading, integrations);
         const main = make("section", "iwtxz-discord-details-main");
         const tabs = make("div", "iwtxz-discord-details-tabs"); tabs.setAttribute("role", "tablist"); tabs.setAttribute("aria-label", "Разделы профиля");
         for (const [id, label] of [["board", "Доска"], ["activity", "Активность"], ["wishlist", "Вишлист"]]) {
@@ -216,12 +219,14 @@
       get(".iwtxz-discord-details-name").textContent = nodes.discordName?.title || nodes.discordName?.textContent || "Discord";
       const username = detailsUsername;
       get(".iwtxz-discord-details-username").textContent = username ? (username.startsWith("@") ? username : `@${username}`) : "";
+      const guild = get(".iwtxz-discord-details-guild");
+      guild.replaceChildren();
+      const tag = username && settings.discordShowBadges !== false ? primaryGuildTag(profile?.primaryGuild) : null;
+      if (tag) guild.append(tag);
       get(".iwtxz-discord-details-status").textContent = nodes.discordStatus?.textContent || "";
       const badges = get(".iwtxz-discord-details-badges");
       badges.replaceChildren();
       if (settings.discordShowBadges !== false) {
-        const tag = primaryGuildTag(profile?.primaryGuild);
-        if (tag) badges.append(tag);
         const ids = new Set(Array.isArray(settings.discordBadges) ? settings.discordBadges : []);
         for (const id of [...ids].slice(0, 32)) {
           const definition = discordBadgeDefinition(id);
@@ -275,10 +280,20 @@
           if (!name) continue;
           const card = document.createElement("div"); card.className = "iwtxz-discord-game";
           const cover = asset(rawCover?.trim());
+          const showPlaceholder = () => {
+            const placeholder = document.createElement("span"); placeholder.className = "iwtxz-discord-game-placeholder"; placeholder.setAttribute("aria-hidden", "true"); placeholder.textContent = "✦";
+            card.prepend(placeholder);
+          };
           if (cover) {
-            const image = document.createElement("img"); image.src = cover; image.alt = ""; image.loading = "lazy"; card.append(image);
+            const image = document.createElement("img"); image.alt = ""; image.loading = "lazy";
+            const steamCover = /^https:\/\/cdn\.cloudflare\.steamstatic\.com\/steam\/apps\/(\d+)\/library_600x900\.jpg$/.exec(cover);
+            image.addEventListener("error", () => {
+              if (steamCover && image.src === cover) image.src = `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamCover[1]}/header.jpg`;
+              else { image.remove(); showPlaceholder(); }
+            });
+            image.src = cover; card.append(image);
           } else {
-            const placeholder = document.createElement("span"); placeholder.className = "iwtxz-discord-game-placeholder"; placeholder.setAttribute("aria-hidden", "true"); placeholder.textContent = "✦"; card.append(placeholder);
+            showPlaceholder();
           }
           const body = document.createElement("div"); body.className = "iwtxz-discord-game-body";
           const nameNode = document.createElement("strong"); nameNode.textContent = name; body.append(nameNode);

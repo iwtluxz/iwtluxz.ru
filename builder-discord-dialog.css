@@ -42,6 +42,16 @@ body.discord-settings-open { overflow: hidden; }
 .discord-settings-content > .settings-group { padding-top: 0; margin-top: 0; border-top: 0; }
 .discord-settings-content .discord-join-note { margin-bottom: 20px; }
 .discord-settings-content .range-field { margin-bottom: 20px; }
+.discord-game-picker { margin: 20px 0; padding: 16px; border: 1px solid #ffffff20; border-radius: 12px; background: #111; }
+.discord-game-picker h3 { margin: 0 0 8px; }
+.discord-game-search { width: 100%; }
+.discord-game-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; max-height: 320px; overflow-y: auto; }
+.discord-game-result { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; border: 1px solid #ffffff20; border-radius: 8px; background: #1b1b1b; color: #eee; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.discord-game-result:hover, .discord-game-result:focus-visible { border-color: #ffffffa0; }
+.discord-game-result img { width: 100%; aspect-ratio: 231 / 87; object-fit: cover; border-radius: 5px; }
+.discord-game-selected-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; overflow-wrap: anywhere; }
+.discord-game-manual { margin: 12px 0 20px; }
+.discord-game-manual summary { cursor: pointer; margin-bottom: 12px; }
 .discord-settings-footer { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-top: 1px solid #ffffff18; background: #030303; }
 .discord-settings-footer .hint { max-width: 340px; font-size: 10px; }
 .discord-settings-footer .button { flex-shrink: 0; min-width: 95px; }

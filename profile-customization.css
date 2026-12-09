@@ -28,7 +28,9 @@
 .iwtxz-discord-details-avatar-row { display: flex; align-items: center; gap: 12px; }
 .iwtxz-discord-details-avatar { display: block; flex: 0 0 112px; width: 112px; height: 112px; border-radius: 50%; object-fit: cover; background: #222; }
 .iwtxz-discord-details-name { margin: 23px 0 4px; font-size: 22px; overflow-wrap: anywhere; }
-.iwtxz-discord-details-username { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.iwtxz-discord-details-username-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.iwtxz-discord-details-username { margin: 0; min-width: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.iwtxz-discord-details-guild:empty { display: none; }
 .iwtxz-discord-details-status { max-width: 170px; padding: 9px 12px; border: 1px solid #ffffff14; border-radius: 16px; background: #222327; color: #eee; font-size: 12px; overflow-wrap: anywhere; }
 .iwtxz-discord-details-badges { display: flex; flex-wrap: wrap; gap: 5px; width: fit-content; margin: 10px 0; padding: 4px 6px; border-radius: 8px; background: #1c1c1e; }
 .iwtxz-discord-details-badges:empty { display: none; }

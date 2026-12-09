@@ -802,6 +802,19 @@
     } finally { options.signal?.removeEventListener("abort", abort); context.controllers.delete(controller); }
   }
 
+  async function searchSteamGames(query, signal) {
+    const instance = getClient();
+    const session = throwIfError(await instance.auth.getSession());
+    if (!session?.session?.access_token) throw error(401, "Войди в аккаунт ещё раз.", "unauthorized");
+    const result = await instance.functions.invoke("steam-games", { body: { query }, signal });
+    if (result.error) {
+      console.warn("Steam game search failed:", result.error);
+      throw error(503, "Не удалось загрузить каталог Steam. Попробуй позже.", "steam_search_failed");
+    }
+    if (!Array.isArray(result.data?.results)) throw error(503, "Сервер вернул неверный каталог игр.", "steam_search_failed");
+    return result.data.results;
+  }
+
   async function dispatchRequest(path, options = {}, assertActive) {
     if (typeof path !== "string" || !path.startsWith("/api/builder/")) throw error(404, "Страница не найдена.", "not_found");
     const url = new URL(path, window.location.origin);
@@ -1025,5 +1038,5 @@
     });
   }
 
-  window.IwtxzBackend = Object.freeze({ isConfigured, request, getPublishedProfile, listPublishedProfiles, recordProfileView, recordProfileVisit, listProfileLeaderboard, getAccountLevel, getReferralBadges });
+  window.IwtxzBackend = Object.freeze({ isConfigured, request, getPublishedProfile, listPublishedProfiles, recordProfileView, recordProfileVisit, listProfileLeaderboard, getAccountLevel, getReferralBadges, searchSteamGames });
 })();

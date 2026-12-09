@@ -101,7 +101,11 @@
     "Новый пароль должен отличаться от текущего.": "The new password must differ from the current password.",
     "Пароль должен содержать от 8 до 128 символов.": "The password must contain 8–128 characters.",
     "Для подробной карточки Discord нужно обновить базу. Настройки остались в редакторе.": "The database must be updated for the detailed Discord profile. Your settings remain in the editor.",
-    "Новые настройки ещё не включены на сервере. Обратись к владельцу сайта.": "The new settings are not enabled on the server yet. Contact the site owner."
+    "Новые настройки ещё не включены на сервере. Обратись к владельцу сайта.": "The new settings are not enabled on the server yet. Contact the site owner.",
+    "Игры Steam": "Steam games", "Найди игру и выбери, в какой раздел её добавить. Обложка загрузится из Steam.": "Find a game and choose where to add it. Its cover loads from Steam.",
+    "Раздел": "Section", "Раздел игр": "Game section", "Найти игру в Steam": "Search Steam games", "Ручной ввод игр и обложек": "Enter games and covers manually",
+    "Игра уже добавлена.": "This game is already added.", "Игра добавлена.": "Game added.", "Список игр слишком длинный.": "The game list is too long.",
+    "Выбери игру.": "Select a game.", "Игры не найдены.": "No games found.", "Введи не меньше двух символов.": "Enter at least two characters.", "Ищем игры…": "Searching games…", "Не удалось загрузить каталог Steam. Попробуй позже.": "Could not load the Steam catalog. Try again later."
   };
   const select = document.getElementById("cabinetLanguage");
   if (!select) return;
@@ -113,7 +117,7 @@
   const original = new WeakMap();
   const originalAttributes = new WeakMap();
   const attributes = ["aria-label", "title", "placeholder", "alt"];
-  const excluded = "#accountName, #userLine, #pageAddress, #nicknameEffectDemo, #descriptionEffectDemo, #previewTabTitle, .discord-settings-preview-card, .catalog-track-info, .library-track strong, [data-user-content]";
+  const excluded = "#accountName, #userLine, #pageAddress, #nicknameEffectDemo, #descriptionEffectDemo, #previewTabTitle, .discord-settings-preview-card, .catalog-track-info, .library-track strong, .discord-game-results, [data-user-content]";
   let language = "ru";
   try { language = localStorage.getItem("iwtxz:cabinet-language") === "en" ? "en" : "ru"; }
   catch (error) { console.warn("Could not read dashboard language:", error); }
@@ -125,6 +129,8 @@
     if (language === "en" && !translations[source]) {
       const count = source.match(/^Шрифтов: (\d+)$/);
       const selected = source.match(/^Выбрано (\d+) \/ (\d+)$/);
+      const gameLimit = source.match(/^Можно добавить до (\d+) игр\.$/);
+      const removeGame = source.match(/^Убрать (.+)$/);
       const search = source.match(/^Найдено настроек: (\d+)$/);
       const decorations = source.match(/^(\d+) (украшений|из коллекции Discord)$/);
       const months = source.match(/^(.*?) · (\d+) мес\.$/);
@@ -132,6 +138,8 @@
       const entries = source.match(/^Проверь поле: не больше (\d+) строк, название до 80 символов и корректная HTTPS-ссылка после \|\.$/);
       if (count) target = `Fonts: ${count[1]}`;
       else if (selected) target = `Selected ${selected[1]} / ${selected[2]}`;
+      else if (gameLimit) target = `You can add up to ${gameLimit[1]} games.`;
+      else if (removeGame) target = `Remove ${removeGame[1]}`;
       else if (search) target = `Settings found: ${search[1]}`;
       else if (decorations) target = decorations[2] === "украшений" ? `${decorations[1]} decorations` : `${decorations[1]} from the Discord collection`;
       else if (months) target = `${months[1]} · ${months[2]} mo.`;
