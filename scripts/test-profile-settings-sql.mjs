@@ -9,6 +9,40 @@ const migration = await readFile(new URL("../supabase/migrations/20261030_profil
 const alice = "967385a2-8f95-4499-97b1-8ff92d973cfe";
 const bob = "967385a2-8f95-4499-97b1-8ff92d973caa";
 
+test("Discord profile details survive migration, draft and publication", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role;
+      create schema auth; create schema storage;
+      create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb default '{}', raw_app_meta_data jsonb default '{}');
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      grant usage on schema auth to anon, authenticated;
+      create table storage.buckets(id text primary key, name text, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+      create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+      create function storage.foldername(value text) returns text[] language sql immutable as $$ select (string_to_array(value,'/'))[1:greatest(array_length(string_to_array(value,'/'),1)-1,0)] $$;
+    `);
+    await db.exec(setup.slice(0, setup.indexOf("-- Apply after 20261208_profile_level_appearance.sql.")));
+    const sql = await readFile(new URL("../supabase/migrations/20261209_discord_profile_details.sql", import.meta.url), "utf8");
+    await db.exec(sql); await db.exec(sql);
+    assert.equal((await db.query("select public.builder_capabilities() as value")).rows[0].value.discordProfileDetails, true);
+    await db.query("insert into auth.users(id,email,raw_user_meta_data) values ($1,'alice@accounts.iwtxz.ru','{\"username\":\"alice\"}')", [alice]);
+    await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${alice}',false);`);
+    const old = (await db.query("select public.builder_save_profile($1::jsonb) as value", ['{}'])).rows[0].value;
+    assert.equal(old.discordDetails, false);
+    const settings = { discordDetails: true, discordBio: "Привет!", discordPanelColor: "#ABCDEF", discordGames: "Minecraft\nDota 2", discordFavoriteGame: "Dota 2", discordFavoriteGames: "Minecraft", discordWishlist: "Example", discordMemberSince: "2018-08-31", discordIntegrations: "Steam | https://example.com", discordActivityNote: "Hello" };
+    const saved = (await db.query("select public.builder_save_profile($1::jsonb) as value", [JSON.stringify(settings)])).rows[0].value;
+    assert.equal(saved.discordDetails, true);
+    assert.equal(saved.discordBio, settings.discordBio);
+    assert.equal(saved.discordGames, settings.discordGames);
+    assert.equal(saved.discordPanelColor, "#abcdef");
+    await db.exec("select public.builder_publish_profile()");
+    const published = (await db.query("select settings from public.profile_published where username='alice'")).rows[0].settings;
+    for (const key of Object.keys(settings)) assert.equal(published[key], saved[key]);
+    await assert.rejects(db.query("select public.builder_save_profile($1::jsonb)", ['{"discordPanelColor":"red"}']), error => error.code === "22023");
+  } finally { await db.close(); }
+});
+
 test("profile effects migration preserves old data, round-trips features, validates input and retains owner isolation", async t => {
   const db = new PGlite();
   try {
@@ -23,6 +57,7 @@ test("profile effects migration preserves old data, round-trips features, valida
       create function storage.foldername(value text) returns text[] language sql immutable as $$ select (string_to_array(value,'/'))[1:greatest(array_length(string_to_array(value,'/'),1)-1,0)] $$;
     `);
     await db.exec(setup);
+    assert.equal((await db.query("select public.builder_capabilities() as value")).rows[0].value.discordProfileDetails, true);
     await db.exec(previous);
     await db.query("insert into auth.users(id,email,raw_user_meta_data) values ($1,'alice@accounts.iwtxz.ru','{\"username\":\"alice\"}'),($2,'bob@accounts.iwtxz.ru','{\"username\":\"bob\"}')", [alice, bob]);
     await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${alice}',false);`);

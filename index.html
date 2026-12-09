@@ -7,12 +7,12 @@
   <meta name="description" content="Твоя страница iwtxz: аватар, музыка, фон и ссылки.">
   <link rel="icon" type="image/png" href="img/tree.png">
   <link rel="preload" href="font/minecraft.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="builder.css?v=4319ed9cd146">
+  <link rel="stylesheet" href="builder.css?v=29ec11b97c18">
   <title>Личный кабинет · iwtxz</title>
   <script src="profile-links.js?v=40c61c4a7df8" defer></script>
   <script src="vendor/supabase-2.102.0.min.js" defer></script>
   <script src="backend-config.js?v=1353af5aba7d" defer></script>
-  <script src="backend-client.js?v=5ba7d9ce5000" defer></script>
+  <script src="backend-client.js?v=874fefa6ff67" defer></script>
   <script src="profile-decorations.js?v=f054d93c0896" defer></script>
   <script src="profile-features.js?v=eb8183ed2602" defer></script>
   <script src="music-library.js?v=2fab4296d8bb" defer></script>
@@ -31,8 +31,9 @@
   <script src="site-chrome.js?v=014376e635a5" defer></script>
   <script src="telegram-notification.js?v=55e4e93cc024" defer></script>
   <script src="referral-auth.js?v=49d57b05af13" defer></script>
-  <script src="builder.js?v=59f14955b224" defer></script>
-  <script src="builder-discord-dialog.js?v=f038935de49e" defer></script>
+  <script src="builder.js?v=e89d62463632" defer></script>
+  <script src="builder-discord-dialog.js?v=e5c913ffc25e" defer></script>
+  <script src="cabinet-i18n.js?v=312fd4d8d7ed" defer></script>
   <link rel="stylesheet" href="profile-features.css?v=064c24fda05e">
   <link rel="stylesheet" href="music-services.css?v=7c729d89a2af">
   <link rel="stylesheet" href="profile-scene.css?v=be067a7a4e19">
@@ -41,17 +42,18 @@
   <link rel="stylesheet" href="site-chrome.css?v=bdd4bfd7efd0">
   <link rel="stylesheet" href="telegram-notification.css?v=3">
   <link rel="stylesheet" href="auth-ui.css?v=65f32f99353f">
-  <link rel="stylesheet" href="builder-discord-dialog.css?v=ea6d9814a13a">
+  <link rel="stylesheet" href="builder-discord-dialog.css?v=b8d05a97a2b1">
   <link rel="stylesheet" href="builder-discord-badges.css?v=302a754e1218">
   <link rel="stylesheet" href="profile-badge-overflow.css?v=a5a7476caf8c">
   <link rel="stylesheet" href="login-gallery.css?v=87b75b0bd689">
-  <link rel="stylesheet" href="winter-cabinet.css?v=e62f245d5ba6">
+  <link rel="stylesheet" href="winter-cabinet.css?v=e25f9260c881">
 </head>
 <body class="auth-locked">
   <header class="topbar">
     <a class="brand" href="index.html">iwtxz</a>
     <a class="button small top-ranking-link" href="assets/top.html">Топ профилей ↗</a>
     <div class="row account-controls hidden" id="accountControls"><span id="userLine" class="muted"></span><button class="button small" id="logoutButton" type="button">Выйти</button></div>
+    <label class="cabinet-language site-chrome-button" title="Язык кабинета"><span aria-hidden="true" id="cabinetLanguageCode">RU</span><select id="cabinetLanguage" aria-label="Язык кабинета"><option value="ru">Русский</option><option value="en">English</option></select></label>
   </header>
   <main class="workspace">
     <section class="panel auth-panel" id="authPanel" aria-labelledby="authHeading">
@@ -101,7 +103,7 @@
             <label class="field">Заполнение аватара<select id="avatarFit"><option value="cover">Заполнить круг</option><option value="contain">Показать целиком</option></select></label>
             <label class="field range-field" data-advanced>Размер аватарки<output for="avatarSize" id="avatarSizeValue">150 px</output><input id="avatarSize" type="range" min="80" max="220" step="2" value="150"></label>
           </div>
-          <details class="decoration-settings settings-group"><summary><strong>Украшение аватара</strong><span id="decorationLabel">Без украшения</span></summary><input id="avatarDecoration" type="hidden" value="none"><div class="decoration-picker" id="decorationPicker" aria-label="Украшения аватара">
+          <div class="decoration-settings settings-group"><div class="decoration-settings-heading"><strong>Украшение аватара</strong><span id="decorationLabel">Без украшения</span></div><input id="avatarDecoration" type="hidden" value="none"><div class="decoration-picker" id="decorationPicker" aria-label="Украшения аватара">
           <!-- decoration-picker:start -->
 <button type="button" class="decoration-option selected" data-decoration="none" aria-pressed="true"><span class="decoration-preview"><img class="decoration-user-avatar" data-decoration-avatar src="img/tree.png" alt=""><span class="decoration-mode">—</span></span><span>Без украшения</span></button>
 <button type="button" class="decoration-option" data-decoration="discord" aria-pressed="false"><span class="decoration-preview"><img class="decoration-user-avatar" data-decoration-avatar src="img/tree.png" alt=""><span class="decoration-mode">DS</span></span><span>Из Discord</span></button>
@@ -811,7 +813,7 @@
 <button type="button" class="decoration-option" data-decoration="discord-a_a46f14932ac02de32f64139d3b9057b8" aria-pressed="false"><span class="decoration-preview"><img class="decoration-user-avatar" data-decoration-avatar src="img/tree.png" alt=""><img class="decoration-art" src="ttps://cdn.discordapp.com/avatar-decoration-presets/a_a46f14932ac02de32f64139d3b9057b8.png?size=240&passthrough=true" alt="" loading="lazy" decoding="async"></span><span>New Year</span></button>
 <button type="button" class="decoration-option" data-decoration="discord-a_85a8f9ca60cb4328378270a7f13ed7fd" aria-pressed="false"><span class="decoration-preview"><img class="decoration-user-avatar" data-decoration-avatar src="img/tree.png" alt=""><img class="decoration-art" src="ttps://cdn.discordapp.com/avatar-decoration-presets/a_85a8f9ca60cb4328378270a7f13ed7fd.png?size=240&passthrough=true" alt="" loading="lazy" decoding="async"></span><span>Snowglobe</span></button>
           <!-- decoration-picker:end -->
-          </div><p class="hint">Оригинальные украшения Discord. «Из Discord» использует синхронизацию аккаунта.</p></details>
+          </div><p class="hint">Оригинальные украшения Discord. «Из Discord» использует синхронизацию аккаунта.</p></div>
           <p class="decoration-discord-hint" id="discordDecorationHint"></p>
           </div>
           <div class="settings-group entity-card" data-profile-group="identity" hidden>
@@ -1052,6 +1054,16 @@
             <details class="url-details"><summary>Где найти свой ID?</summary><p class="hint">В Discord открой «Настройки → Расширенные» и включи режим разработчика. Затем нажми правой кнопкой по своему профилю → «Копировать ID пользователя».</p></details>
             <label class="checkbox-field"><input id="discordSync" type="checkbox"><span>Получать аватар, статус и украшение из Discord</span></label>
             <label class="checkbox-field"><input id="discordShowCopyHint" type="checkbox" checked><span>Показывать подсказку «нажми, чтобы скопировать» и значок копирования</span></label>
+            <label class="checkbox-field"><input id="discordDetails" type="checkbox"><span>Открывать подробный профиль по нажатию на плашку</span></label>
+            <label class="field">Биография Discord-профиля<textarea id="discordBio" maxlength="500" rows="3" placeholder="Напиши пару слов о себе"></textarea><span class="hint">Заполняется вручную: Discord не передаёт биографию боту.</span></label>
+            <label class="field">Цвет подробного профиля<input id="discordPanelColor" type="color" value="#5865f2"></label>
+            <label class="field">В числе участников с<input id="discordMemberSince" type="date"><span class="hint">Дата заполняется вручную и не подтверждается Discord.</span></label>
+            <label class="field">Интеграции<textarea id="discordIntegrations" maxlength="1500" rows="3" placeholder="Steam | https://steamcommunity.com/id/username"></textarea><span class="hint">До пяти ссылок: название | HTTPS-ссылка, каждая с новой строки.</span></label>
+            <label class="field">Любимая игра<textarea id="discordFavoriteGame" maxlength="1500" rows="2" placeholder="Dota 2 | https://example.com/cover.jpg | Любимая"></textarea><span class="hint">Одна игра: название | HTTPS-ссылка на обложку | теги через запятую. Обложка и теги необязательны.</span></label>
+            <label class="field">Текущие игры<textarea id="discordGames" maxlength="1500" rows="4" placeholder="Minecraft | https://example.com/cover.jpg | Люблю&#10;Dota 2"></textarea><span class="hint">До пяти игр, каждая с новой строки. Формат такой же, как для любимой игры.</span></label>
+            <label class="field">Мои любимые игры<textarea id="discordFavoriteGames" maxlength="4000" rows="4" placeholder="Minecraft | https://example.com/cover.jpg&#10;Dota 2"></textarea><span class="hint">До 20 игр, каждая с новой строки. Формат такой же, как для любимой игры.</span></label>
+            <label class="field">Вишлист<textarea id="discordWishlist" maxlength="4000" rows="4" placeholder="Название игры | https://example.com/cover.jpg"></textarea><span class="hint">До 20 игр, каждая с новой строки. Формат такой же, как для любимой игры.</span></label>
+            <label class="field">Описание активности<textarea id="discordActivityNote" maxlength="500" rows="2" placeholder="Чем ты любишь заниматься?"></textarea><span class="hint">Показывается во вкладке «Активность» вместе с доступной активностью Discord.</span></label>
             <p class="hint" id="discordSyncHint" aria-live="polite">Добавь ID и вступи на сервер, чтобы включить обновление.</p>
             <div class="form-grid"><label class="field">Стиль карточки<select id="discordCardStyle"><option value="glass">Стекло</option><option value="solid">Сплошной фон</option><option value="minimal">Минимальный</option></select></label><label class="field">Цвет карточки<input id="discordCardColor" type="color" value="#111111"></label></div>
             <label class="field range-field" data-advanced>Плотность фона<output for="discordCardOpacity" id="discordCardOpacityValue">65%</output><input id="discordCardOpacity" type="range" min="0" max="100" value="65"></label>

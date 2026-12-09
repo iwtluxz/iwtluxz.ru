@@ -241,6 +241,7 @@ export function defaultSite(username) {
     music: "sound/sound.mp3", musicTitle: "sexy supra", musicCover: "img/mysoundicon.png",
     avatarSize: 150, backgroundDim: 58, accentColor: "#f5f5f7", font: "minecraft",
     entryText: "click to enter...", showDiscord: true, musicLoop: true,
+    discordDetails: false, discordBio: "", discordPanelColor: "#5865f2", discordGames: "", discordFavoriteGame: "", discordFavoriteGames: "", discordWishlist: "", discordMemberSince: "", discordIntegrations: "", discordActivityNote: "",
     publicUrl: `/u/${username}`, updatedAt: Date.now()
   };
   if (username === "iwtlu") Object.assign(site, {
@@ -320,6 +321,15 @@ export function normalizeSite(input, username) {
   result.avatarSize = number(input.avatarSize, defaults.avatarSize, 80, 220);
   result.backgroundDim = number(input.backgroundDim, defaults.backgroundDim, 0, 85);
   result.showDiscord = bool(input.showDiscord, defaults.showDiscord);
+  result.discordDetails = bool(input.discordDetails, defaults.discordDetails);
+  result.discordBio = text(input.discordBio, defaults.discordBio, 500);
+  result.discordGames = text(input.discordGames, defaults.discordGames, 1500);
+  for (const key of ["discordFavoriteGame", "discordFavoriteGames", "discordWishlist", "discordMemberSince", "discordIntegrations", "discordActivityNote"]) {
+    result[key] = text(input[key], defaults[key], key === "discordFavoriteGames" || key === "discordWishlist" ? 4000 : key === "discordMemberSince" ? 10 : key === "discordActivityNote" ? 500 : 1500);
+  }
+  result.discordPanelColor = text(input.discordPanelColor, defaults.discordPanelColor, 7);
+  if (!/^#[a-fA-F0-9]{6}$/.test(result.discordPanelColor)) throw new HttpError(400, "Некорректный цвет Discord-профиля.", "invalid_setting");
+  result.discordPanelColor = result.discordPanelColor.toLowerCase();
   result.musicLoop = bool(input.musicLoop, defaults.musicLoop);
   return result;
 }

@@ -6,7 +6,7 @@
 .discord-settings-launch-label small { color: #888; font-size: 10px; line-height: 1.6; }
 .discord-settings-launch-arrow { margin-left: auto; color: #b4b4b4; font-size: 19px; }
 body.discord-settings-open { overflow: hidden; }
-.discord-settings-dialog { width: min(620px, calc(100vw - 32px)); max-width: none; max-height: min(840px, calc(100dvh - 48px)); margin: auto; padding: 0; border: 1px solid #ffffff30; border-radius: 17px; background: #030303; color: var(--text, #fff); box-shadow: 0 28px 100px #000b; overflow: hidden; font: inherit; }
+.discord-settings-dialog { width: min(720px, calc(100vw - 32px)); max-width: none; max-height: min(840px, calc(100dvh - 48px)); margin: auto; padding: 0; border: 1px solid #ffffff30; border-radius: 17px; background: #030303; color: var(--text, #fff); box-shadow: 0 28px 100px #000b; overflow: hidden; font: inherit; }
 .discord-settings-dialog:not([open]) { display: none; }
 .discord-settings-dialog[open] { animation: discord-settings-enter .22s cubic-bezier(.2,.75,.25,1) both; }
 .discord-settings-dialog::backdrop { background: #000b; backdrop-filter: blur(7px); animation: discord-settings-shade-in .2s ease both; }
@@ -20,6 +20,24 @@ body.discord-settings-open { overflow: hidden; }
 .discord-settings-close:hover { background: #ffffff12; color: #fff; }
 .discord-settings-content { min-height: 0; padding: 21px 24px 5px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #ffffff45 transparent; }
 .discord-settings-content > .hint { margin-bottom: 21px; }
+.discord-settings-preview { margin: 0 0 20px; padding: 16px; border: 1px solid #ffffff1f; border-radius: 12px; background: #141414; }
+.discord-settings-preview-title { display: block; margin-bottom: 12px; font-size: 11px; }
+.discord-settings-preview .hint { margin: 0; }
+.discord-settings-preview-card .discord-profile { display: flex; align-items: center; gap: 11px; width: min(320px, 100%); padding: 10px 12px; border: 1px solid #ffffff20; border-radius: var(--discord-radius, 18px); background: color-mix(in srgb, var(--discord-color, #111) var(--discord-opacity, 65%), transparent); color: #f5f5f7; text-align: left; }
+.discord-settings-preview-card .discord-profile[data-card-style="solid"] { background: var(--discord-color, #111); }
+.discord-settings-preview-card .discord-profile[data-card-style="minimal"] { background: transparent; border-color: transparent; }
+.discord-settings-preview-card .discord-avatar-wrap { position: relative; flex: 0 0 42px; width: 42px; height: 42px; }
+.discord-settings-preview-card .discord-avatar-wrap img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+.discord-settings-preview-card .discord-presence { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border: 2px solid #111; border-radius: 50%; background: #80848e; }
+.discord-settings-preview-card .discord-presence[data-presence="online"] { background: #23a55a; }
+.discord-settings-preview-card .discord-presence[data-presence="idle"] { background: #f0b232; }
+.discord-settings-preview-card .discord-presence[data-presence="dnd"] { background: #f23f43; }
+.discord-settings-preview-card .discord-profile-body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.discord-settings-preview-card .discord-profile-top, .discord-settings-preview-card .discord-earned-badges, .discord-settings-preview-card .discord-badge-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.discord-settings-preview-card .discord-profile strong { font-size: 12px; }
+.discord-settings-preview-card .discord-note, .discord-settings-preview-card .discord-sync-activity { color: #bbb; font-size: 10px; }
+.discord-settings-preview-card .iwtxz-badge img, .discord-settings-preview-card .discord-guild-tag img { width: 18px; height: 18px; }
+.discord-settings-preview-card [hidden] { display: none !important; }
 .discord-settings-content > .checkbox-field { padding: 13px; margin-bottom: 20px; border: 1px solid #ffffff20; border-radius: 8px; background: #ffffff04; }
 .discord-settings-content > .settings-group { padding-top: 0; margin-top: 0; border-top: 0; }
 .discord-settings-content .discord-join-note { margin-bottom: 20px; }

@@ -3,7 +3,13 @@
   const $ = (selector) => document.querySelector(selector);
   const all = (selector) => [...document.querySelectorAll(selector)];
   // A cached HTML page can request a newer script after a deployment.
-  const uiVersion = "20261208-settings-search";
+  const uiVersion = "20261209-discord-board";
+  if (["discordDetails", "discordBio", "discordPanelColor", "discordGames", "discordFavoriteGame", "discordFavoriteGames", "discordWishlist", "discordMemberSince", "discordIntegrations", "discordActivityNote"].some(id => !$("#" + id))) {
+    const fresh = new URL(location.href);
+    if (fresh.searchParams.get("_ui") !== uiVersion) { fresh.searchParams.set("_ui", uiVersion); location.replace(fresh.href); }
+    else if ($("#authStatus")) $("#authStatus").textContent = "Не удалось обновить интерфейс. Обнови страницу с очисткой кеша.";
+    return;
+  }
   if (["accountLevel", "timeTheme", "musicReactive", "musicGlowColor", "showProfileLevel", "profileLevelColor", "fontSearch", "fontLibrary", "fontSearchCount", "descriptionGradient", "descriptionGradientAnimated", "descriptionGradientStart", "descriptionGradientEnd", "descriptionGradientAngle", "descriptionGradientSpeed", "profileViewsStyle", "profileViewsSize", "profileViewsColor", "settingsSearch", "settingsSearchResults", "settingsSearchStatus", "effectIntensity", "backgroundEffect", "avatarFit", "ownMusicFiles", "discordDecorationHint", "profileScale", "nicknameSize", "discordShowCopyHint", "descriptionSize", "cursorSize", "typewriterText", "layoutEdit", "descriptionAnimation", "previewViewport", "previewStage", "previewCanvas", "previewZoom", "nicknameGradientFlow", "descriptionColor", "descriptionColorEnabled", "showProfileViews", "discordBadgeLimit"].some(id => !$("#"+id)) || (document.head && typeof window.IwtxzDiscordBadgePicker?.readSelected!=='function') || document.querySelector('script[src*="halloween.js"]')) {
     const fresh = new URL(location.href);
     if (fresh.searchParams.get("_ui") !== uiVersion) { fresh.searchParams.set("_ui",uiVersion);location.replace(fresh.href); }
@@ -12,10 +18,10 @@
   }
   const features = window.IwtxzProfileFeatures;
   const socialFields = features?.socials.map(item => item.id) || ["discord", "telegram", "steam"];
-  const textFields = ["title", "nickname", "description", "entryText", "musicTitle", ...socialFields, "discordUserId", "typewriterText"];
+  const textFields = ["title", "nickname", "description", "entryText", "musicTitle", ...socialFields, "discordUserId", "typewriterText", "discordBio", "discordGames", "discordFavoriteGame", "discordFavoriteGames", "discordWishlist", "discordMemberSince", "discordIntegrations", "discordActivityNote"];
   const numberFields = ["avatarSize", "backgroundDim", "nicknameGradientAngle", "discordCardOpacity", "discordCardRadius", "effectIntensity", "profileScale", "nicknameSize", "descriptionSize", "cursorSize", "cursorOpacity", "typewriterSpeed", "discordBadgeLimit", "descriptionGradientAngle", "descriptionGradientSpeed", "profileViewsSize"];
-  const optionFields = ["font", "accentColor", "backgroundType", "nicknameGradientStart", "nicknameGradientEnd", "musicPlayerStyle", "discordCardStyle", "discordCardColor", "nicknameAnimation", "avatarDecoration", "backgroundEffect", "cursorStyle", "avatarFit", "cursorColor", "cursorHotspot", "descriptionAnimation", "descriptionGradientStart", "descriptionGradientEnd", "profileViewsStyle", "profileViewsColor", "musicGlowColor", "profileLevelColor"];
-  const boolFields = ["musicLoop", "showDiscord", "nicknameGradient", "discordSync", "discordUseAvatar", "discordShowStatus", "discordShowBadges", "discordShowActivity", "profileTilt", "discordShowCopyHint", "typewriterEnabled", "showProfileViews", "descriptionGradient", "descriptionGradientAnimated", "timeTheme", "musicReactive", "showProfileLevel"];
+  const optionFields = ["font", "accentColor", "backgroundType", "nicknameGradientStart", "nicknameGradientEnd", "musicPlayerStyle", "discordCardStyle", "discordCardColor", "nicknameAnimation", "avatarDecoration", "backgroundEffect", "cursorStyle", "avatarFit", "cursorColor", "cursorHotspot", "descriptionAnimation", "descriptionGradientStart", "descriptionGradientEnd", "profileViewsStyle", "profileViewsColor", "musicGlowColor", "profileLevelColor", "discordPanelColor"];
+  const boolFields = ["musicLoop", "showDiscord", "nicknameGradient", "discordSync", "discordUseAvatar", "discordShowStatus", "discordShowBadges", "discordShowActivity", "profileTilt", "discordShowCopyHint", "typewriterEnabled", "showProfileViews", "descriptionGradient", "descriptionGradientAnimated", "timeTheme", "musicReactive", "showProfileLevel", "discordDetails"];
   const assetFields = ["avatar", "background", "music", "musicCover", "customFont", "favicon", "customCursor"];
   const libraryFontIds = new Set(["manrope", "comfortaa", "literata", "rubik", "montserrat", "opensans", "ptserif", "ptsans", "notosans", "roboto", "lora", "merriweather", "oswald", "raleway", "bitter", "inter", "play", "russoone", "exo2", "caveat", "jura", "ibmplexsans", "nunito", "firasans", "cormorantgaramond", "vollkorn", "mulish", "spectral"]);
   const libraryFontPath = id => libraryFontIds.has(id) ? `font/library/${id}.ttf` : "";
@@ -30,7 +36,8 @@
     musicPlayerStyle: "classic", showButterfly: false, profileBadges: [], discordUserId: "", discordSync: false,
     discordBadges: [],
     discordHiddenBadges: [],
-    discordCardStyle: "glass", discordCardColor: "#111111", discordCardOpacity: 65, discordCardRadius: 18,
+    discordCardStyle: "glass", discordCardColor: "#111111", discordCardOpacity: 65, discordCardRadius: 18, discordDetails: false, discordBio: "", discordPanelColor: "#5865f2", discordGames: "",
+    discordFavoriteGame: "", discordFavoriteGames: "", discordWishlist: "", discordMemberSince: "", discordIntegrations: "", discordActivityNote: "",
     discordUseAvatar: true, discordShowStatus: true, discordShowBadges: true, discordShowActivity: true,
     nicknameAnimation: "none", avatarDecoration: "none", avatarFit:"cover", backgroundEffect:"none",effectIntensity:50,profileTilt:false,cursorStyle:"default",customCursor:"",favicon:"",profileScale:100,nicknameSize:32,discordShowCopyHint:true,
     descriptionSize:16,descriptionColor:'',showProfileViews:false,discordBadgeLimit:6,cursorSize:24,cursorOpacity:100,cursorColor:'#ffffff',cursorHotspot:'center',typewriterEnabled:false,typewriterText:'',typewriterSpeed:70,seasonalTheme:'none',objectPositions:{},layoutVersion:1,descriptionAnimation:'none'
@@ -717,6 +724,23 @@
       $("#discordUserId").focus();
       throw new Error("Для обновления карточки укажи ID пользователя Discord.");
     }
+    for (const [field, limit] of [["discordFavoriteGame", 1], ["discordGames", 5], ["discordFavoriteGames", 20], ["discordWishlist", 20], ["discordIntegrations", 5]]) {
+      const entries = site[field].split(/\r?\n/).filter(line => line.trim());
+      const integration = field === "discordIntegrations";
+      const invalid = entries.length > limit || entries.some(line => {
+        const parts = line.split("|");
+        if (parts.length > (integration ? 2 : 3) || !parts[0].trim() || parts[0].trim().length > 80 || (parts[2] && parts[2].length > 150)) return true;
+        if (parts.length === 1 || !parts[1].trim()) return integration;
+        try {
+          const url = new URL(parts[1].trim());
+          return url.protocol !== "https:" || Boolean(url.username || url.password);
+        } catch { return true; }
+      });
+      if (invalid) {
+        setSection("links"); window.IwtxzDiscordDialog?.open(`#${field}`); $(`#${field}`).focus();
+        throw new Error(`Проверь поле: не больше ${limit} строк, название до 80 символов и корректная HTTPS-ссылка после |.`);
+      }
+    }
     if (site.avatarDecoration === "discord" && (!site.discordSync || !site.discordUserId)) {
       setSection("links"); window.IwtxzDiscordDialog?.open('#discordUserId'); $("#discordUserId").focus();
       throw new Error("Для украшения из Discord укажи ID и включи синхронизацию.");
@@ -732,6 +756,7 @@
     Object.assign(labels,{descriptionSize:'размер описания',cursorSize:'размер курсора',cursorOpacity:'непрозрачность курсора',cursorColor:'цвет курсора',cursorHotspot:'точку нажатия',typewriterEnabled:'печатную строку',typewriterText:'текст печатной строки',typewriterSpeed:'скорость печати'});
     Object.assign(labels,{descriptionAnimation:'анимацию описания',descriptionColor:'цвет описания',showProfileViews:'просмотры профиля',discordBadgeLimit:'количество значков',descriptionGradient:'градиент описания',descriptionGradientStart:'первый цвет градиента',descriptionGradientEnd:'второй цвет градиента',descriptionGradientAngle:'направление градиента',descriptionGradientAnimated:'перелив описания',descriptionGradientSpeed:'скорость перелива',profileViewsStyle:'вид просмотров',profileViewsSize:'размер просмотров',profileViewsColor:'цвет просмотров'});if(Object.keys(site.objectPositions).length)labels.layoutVersion='координаты блоков';
     Object.assign(labels, { timeTheme: "тему по времени", musicReactive: "реакцию на музыку", musicGlowColor: "цвет свечения", showProfileLevel: "показ уровня", profileLevelColor: "цвет уровня" });
+    Object.assign(labels, { discordDetails: "подробный профиль Discord", discordBio: "биографию Discord", discordPanelColor: "цвет Discord-профиля", discordGames: "карточки игр", discordFavoriteGame: "любимую игру", discordFavoriteGames: "любимые игры", discordWishlist: "вишлист", discordMemberSince: "дату профиля", discordIntegrations: "интеграции", discordActivityNote: "описание активности" });
     const lost=Object.keys(labels).filter(key=>Object.hasOwn(data.site||{},key)||site[key]!==defaults[key]).filter(key=>data.site?.[key]!==site[key]);
     if(JSON.stringify(data.site?.discordBadges||[])!==JSON.stringify(site.discordBadges||[]))lost.push('discordBadges');
     labels.discordBadges='значки Discord';

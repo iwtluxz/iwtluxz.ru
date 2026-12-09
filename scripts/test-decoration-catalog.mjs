@@ -6,6 +6,12 @@ const root=new URL('../',import.meta.url),context={window:{},URL};
 vm.runInNewContext(await readFile(new URL('profile-decorations.js',root),'utf8'),context);
 const {items,categories}=context.window.IwtxzAvatarDecorations;
 
+test('avatar decoration picker is not a collapsible section', async () => {
+  const html = await readFile(new URL('index.html', root), 'utf8');
+  assert.match(html, /<div class="decoration-settings settings-group">[\s\S]*?<div class="decoration-picker" id="decorationPicker"/);
+  assert.doesNotMatch(html, /<details class="decoration-settings/);
+});
+
 test('complete merged archive preserves old choices and every listed frame has a small local still preview',async()=>{
   const manifest=JSON.parse(await readFile(new URL('data/discord-avatar-decorations.json',root),'utf8'));
   assert.equal(items.length,manifest.items.length);assert.ok(items.length>=700);

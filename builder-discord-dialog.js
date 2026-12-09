@@ -26,7 +26,9 @@
   const arrow = make("span", "discord-settings-launch-arrow", "↗");
   arrow.setAttribute("aria-hidden", "true");
   launch.append(icon, label, arrow);
-  visibility.before(launch);
+  const socialEditor = document.getElementById("socialEditor");
+  if (socialEditor) socialEditor.before(launch);
+  else visibility.before(launch);
 
   const dialog = make("dialog", "discord-settings-dialog");
   dialog.id = "discordSettingsDialog";
@@ -45,9 +47,15 @@
   header.append(heading, closeButton);
   const description = make("p", "hint", "Меняй настройки здесь и смотри результат в превью. Чтобы обновить страницу, примени изменения в кабинете.");
   description.id = "discordSettingsDescription";
+  const preview = make("section", "discord-settings-preview");
+  preview.setAttribute("aria-label", "Предпросмотр плашки Discord");
+  const previewTitle = make("strong", "discord-settings-preview-title", "Предпросмотр плашки");
+  const previewCard = make("div", "discord-settings-preview-card");
+  const previewHint = make("p", "hint", "Включи плашку и добавь Discord, чтобы увидеть её здесь.");
+  preview.append(previewTitle, previewCard, previewHint);
   const content = make("div", "discord-settings-content");
   settings.querySelector("h3")?.remove();
-  content.append(description, visibility, settings);
+  content.append(description, preview, visibility, settings);
   const footer = make("footer", "discord-settings-footer");
   const doneButton = make("button", "button primary", "Готово");
   doneButton.type = "button";
@@ -57,6 +65,33 @@
   // Keep the original controls inside their form: delegated input/change handlers,
   // form ownership, saved values and the live preview continue to work unchanged.
   form.append(dialog);
+  const frame = document.getElementById("previewFrame");
+  let previewObserver;
+  function observePreview() {
+    previewObserver?.disconnect();
+    const source = frame?.contentDocument?.getElementById("discordCard");
+    if (!source) return;
+    const update = () => {
+      previewCard.replaceChildren();
+      const visible = !source.hidden && source.style.display !== "none";
+      previewHint.hidden = visible;
+      if (!visible) return;
+      const copy = source.cloneNode(true);
+      copy.removeAttribute("id");
+      copy.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
+      copy.removeAttribute("tabindex");
+      copy.style.removeProperty("translate");
+      copy.classList.remove("iwtxz-layout-block", "iwtxz-layout-draggable", "is-layout-selected", "is-layout-dragging");
+      copy.setAttribute("aria-hidden", "true");
+      copy.inert = true;
+      previewCard.append(copy);
+    };
+    previewObserver = new MutationObserver(update);
+    previewObserver.observe(source, { attributes: true, childList: true, characterData: true, subtree: true });
+    update();
+  }
+  frame?.addEventListener("load", observePreview);
+  observePreview();
 
   let closeTimer = 0;
   let previousFocus = null;

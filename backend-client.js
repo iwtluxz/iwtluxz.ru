@@ -869,6 +869,10 @@
       const hasFeatures = (site.nicknameAnimation && site.nicknameAnimation !== "none") || (site.avatarDecoration && site.avatarDecoration !== "none") || newSocials.some(key => Boolean(site[key]));
       let settingsCapabilities;
       const loadCapabilities=()=>settingsCapabilities ||= Promise.resolve(getClient().rpc('builder_capabilities'));
+      if (site.discordDetails === true || ["discordBio", "discordGames", "discordFavoriteGame", "discordFavoriteGames", "discordWishlist", "discordMemberSince", "discordIntegrations", "discordActivityNote"].some(key => site[key]) || (site.discordPanelColor && site.discordPanelColor.toLowerCase() !== "#5865f2")) {
+        const capabilities = await loadCapabilities();
+        if (capabilities.error || capabilities.data?.discordProfileDetails !== true) throw error(503, "Для подробной карточки Discord нужно обновить базу. Настройки остались в редакторе.", "backend_features_update_required");
+      }
       const appearanceDefaults = { musicGlowColor: "#e1d8ff", showProfileLevel: true, profileLevelColor: "#eee8ff" };
       if (Object.entries(appearanceDefaults).some(([key, value]) => site[key] !== undefined && site[key] !== value)) {
         const capabilities = await loadCapabilities();

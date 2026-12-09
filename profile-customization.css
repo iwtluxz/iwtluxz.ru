@@ -11,10 +11,58 @@
 .iwtxz-profile-badges:empty { display: none; }
 .iwtxz-badge { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 19px; width: 19px; height: 19px; color: inherit; }
 .iwtxz-badge > img, .iwtxz-badge > svg { display: block; width: 100%; height: 100%; object-fit: contain; }
-.iwtxz-discord-card { border-radius: var(--discord-radius, 18px) !important; background: color-mix(in srgb, var(--discord-color, #111111) var(--discord-opacity, 65%), transparent) !important; border: 1px solid #ffffff16 !important; }
+.iwtxz-discord-card { border-radius: var(--discord-radius, 18px) !important; background: color-mix(in srgb, var(--discord-color, #111111) var(--discord-opacity, 65%), transparent) !important; border: 1px solid #ffffff38 !important; box-shadow: 0 8px 24px #0006; }
+.iwtxz-discord-prominent > :is(.profile-socials, .socials) { order: 1; }
+.iwtxz-discord-prominent > .discord-card { margin-top: 0; }
+.iwtxz-discord-card[data-details="true"] .copy-symbol { display: none; }
 .iwtxz-discord-card[data-card-style="glass"] { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .iwtxz-discord-card[data-card-style="solid"] { background: var(--discord-color, #111111) !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .iwtxz-discord-card[data-card-style="minimal"] { background: transparent !important; border-color: transparent !important; box-shadow: none !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.iwtxz-discord-details { width: min(920px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border: 1px solid #ffffff1a; border-radius: 12px; background: #050505; color: #f2f2f3; font: 14px/1.45 "Segoe UI", sans-serif; text-align: left; box-shadow: 0 24px 80px #000b; }
+.iwtxz-discord-details [hidden] { display: none !important; }
+.iwtxz-discord-details::backdrop { background: #000b; backdrop-filter: blur(6px); }
+.iwtxz-discord-details-surface { position: relative; min-height: min(700px, calc(100dvh - 24px)); }
+.iwtxz-discord-details-close { position: absolute; z-index: 2; top: 10px; right: 10px; width: 32px; height: 32px; border: 0; border-radius: 9px; background: #202023; color: white; font: 23px/1 sans-serif; cursor: pointer; }
+.iwtxz-discord-details-content { display: grid; grid-template-columns: minmax(230px, 42%) minmax(0, 1fr); min-height: inherit; }
+.iwtxz-discord-details-identity { min-width: 0; padding: 110px 34px 32px 48px; border-right: 1px solid #ffffff0b; }
+.iwtxz-discord-details-avatar-row { display: flex; align-items: center; gap: 12px; }
+.iwtxz-discord-details-avatar { display: block; flex: 0 0 112px; width: 112px; height: 112px; border-radius: 50%; object-fit: cover; background: #222; }
+.iwtxz-discord-details-name { margin: 23px 0 4px; font-size: 22px; overflow-wrap: anywhere; }
+.iwtxz-discord-details-username { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.iwtxz-discord-details-status { max-width: 170px; padding: 9px 12px; border: 1px solid #ffffff14; border-radius: 16px; background: #222327; color: #eee; font-size: 12px; overflow-wrap: anywhere; }
+.iwtxz-discord-details-badges { display: flex; flex-wrap: wrap; gap: 5px; width: fit-content; margin: 10px 0; padding: 4px 6px; border-radius: 8px; background: #1c1c1e; }
+.iwtxz-discord-details-badges:empty { display: none; }
+.iwtxz-discord-details-identity h3 { margin: 24px 0 6px; font-size: 11px; color: #b7b7ba; }
+.iwtxz-discord-details-bio, .iwtxz-discord-details-activity { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.iwtxz-discord-details-integrations { display: grid; gap: 7px; }
+.iwtxz-discord-details-integrations a { color: #eee; overflow-wrap: anywhere; }
+.iwtxz-discord-details-main { min-width: 0; padding: 54px 40px 32px 28px; }
+.iwtxz-discord-details-tabs { display: flex; gap: 24px; border-bottom: 1px solid #ffffff12; }
+.iwtxz-discord-details-tab { padding: 9px 0 13px; border: 0; border-bottom: 2px solid transparent; background: none; color: #aaa; font: 600 13px "Segoe UI", sans-serif; cursor: pointer; }
+.iwtxz-discord-details-tab[aria-selected="true"] { border-color: #fff; color: #fff; }
+.iwtxz-discord-panel-heading { margin: 24px 0 18px; font-size: 13px; }
+.iwtxz-discord-widget { margin: 0 0 12px; padding: 16px; border-radius: 16px; background: #171719; }
+.iwtxz-discord-widget h4 { margin: 0 0 10px; font-size: 13px; }
+.iwtxz-discord-game-list { display: grid; gap: 14px; }
+.iwtxz-discord-game-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.iwtxz-discord-game { display: flex; align-items: center; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
+.iwtxz-discord-game-grid .iwtxz-discord-game { align-items: stretch; flex-direction: column; gap: 6px; }
+.iwtxz-discord-game img, .iwtxz-discord-game-placeholder { flex: 0 0 84px; width: 84px; height: 110px; border-radius: 8px; object-fit: cover; background: #29292d; }
+.iwtxz-discord-game-placeholder { display: grid; place-items: center; color: var(--discord-details-color); font-size: 26px; }
+.iwtxz-discord-game-grid .iwtxz-discord-game img, .iwtxz-discord-game-grid .iwtxz-discord-game-placeholder { width: 100%; }
+.iwtxz-discord-game-body { min-width: 0; font-size: 13px; }
+.iwtxz-discord-game-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.iwtxz-discord-game-tags span { padding: 3px 7px; border: 1px solid #ffffff13; border-radius: 6px; background: #111113; color: #bbb; font-size: 10px; }
+.iwtxz-discord-details-empty { color: #a7a7ad; }
+.iwtxz-discord-details-copy { margin-top: 12px; padding: 9px 12px; border: 0; border-radius: 8px; background: #29292c; color: white; cursor: pointer; }
+.iwtxz-discord-details-message { margin: 6px 0 0; color: #bbb; }
+@media (max-width: 650px) {
+  .iwtxz-discord-details-content { grid-template-columns: minmax(0, 1fr); }
+  .iwtxz-discord-details-identity { padding: 54px 22px 24px; border-right: 0; border-bottom: 1px solid #ffffff12; }
+  .iwtxz-discord-details-avatar { width: 88px; height: 88px; flex-basis: 88px; }
+  .iwtxz-discord-details-main { padding: 14px 22px 28px; }
+  .iwtxz-discord-details-tabs { gap: 20px; }
+}
 .iwtxz-discord-card .discord-card-body { height: auto; min-height: 41px; }
 .iwtxz-discord-card .discord-card-top { max-height: none; flex-wrap: wrap; overflow: visible; }
 .iwtxz-discord-card .discord-card-badges, .discord-earned-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; color: #f5f5f7; }

@@ -86,6 +86,59 @@ test("a library font is previewed and saved through the existing custom font set
   } finally { ui.close(); }
 });
 
+test("Discord detail settings are saved and cannot be published if the server drops them", async () => {
+  let published = false, drop = false, submitted;
+  const ui = loadBuilder(async (path, options) => {
+    if (path.endsWith("/save")) {
+      submitted = JSON.parse(options.body).site;
+      return { site: drop ? { ...submitted, discordDetails: false } : submitted };
+    }
+    if (path.endsWith("/publish")) { published = true; return {}; }
+    return response(path);
+  });
+  try {
+    await ui.submit();
+    ui.elements.get("discordDetails").checked = true;
+    ui.elements.get("discordBio").value = "Привет!";
+    ui.elements.get("discordPanelColor").value = "#445566";
+    ui.elements.get("discordGames").value = "Minecraft | https://example.com/cover.jpg\nDota 2";
+    ui.elements.get("discordFavoriteGame").value = "Minecraft | | Favorite";
+    ui.elements.get("discordWishlist").value = "Example";
+    ui.elements.get("discordMemberSince").value = "2018-08-31";
+    ui.elements.get("discordIntegrations").value = "Steam | https://example.com";
+    await ui.elements.get("saveButton").fire("click");
+    assert.equal(submitted.discordDetails, true);
+    assert.equal(submitted.discordBio, "Привет!");
+    assert.equal(submitted.discordPanelColor, "#445566");
+    assert.equal(submitted.discordGames, "Minecraft | https://example.com/cover.jpg\nDota 2");
+    assert.equal(submitted.discordFavoriteGame, "Minecraft | | Favorite");
+    assert.equal(submitted.discordWishlist, "Example");
+    assert.equal(submitted.discordMemberSince, "2018-08-31");
+    assert.equal(submitted.discordIntegrations, "Steam | https://example.com");
+    drop = true;
+    await ui.elements.get("publishButton").fire("click");
+    assert.equal(published, false);
+    assert.match(ui.elements.get("editorStatus").textContent, /Сервер не подтвердил/);
+  } finally { ui.close(); }
+});
+
+test("Discord game cards reject invalid covers and too many games", async () => {
+  let saved = false;
+  const ui = loadBuilder(async (path, options) => {
+    if (path.endsWith("/save")) { saved = true; return { site: JSON.parse(options.body).site }; }
+    return response(path);
+  });
+  try {
+    await ui.submit();
+    for (const value of ["Game | javascript:alert(1)", Array(7).fill("Game").join("\n")]) {
+      ui.elements.get("discordGames").value = value;
+      await ui.elements.get("saveButton").fire("click");
+      assert.equal(saved, false);
+      assert.match(ui.elements.get("editorStatus").textContent, /Проверь поле/);
+    }
+  } finally { ui.close(); }
+});
+
 test("font search filters names without changing the saved selection", async () => {
   const cards = ["Manrope", "Open Sans", "Roboto"].map(name => {
     const card = new Element("button"); card.textContent = `Привет, мир! ${name}`;
@@ -292,13 +345,13 @@ test("login and generic profile templates do not preload the 4 MB default avatar
 test("cached markup missing new controls is refreshed before starting authentication",()=>{
   for (const id of ["profileScale", "settingsSearch", "settingsSearchResults", "nicknameGradientFlow", "descriptionColor", "showProfileViews", "discordBadgeLimit", "timeTheme", "musicReactive", "musicGlowColor", "showProfileLevel", "profileLevelColor", "fontSearch"]) {
     let calls=0;const ui=loadBuilder(()=>{calls++;return Promise.resolve({});},'', [id]);
-    try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-settings-search');}finally{ui.close();}
+    try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261209-discord-board');}finally{ui.close();}
   }
 });
 
 test('a cached restricted badge picker refreshes before authentication instead of breaking free selection',()=>{
   let calls=0;const ui=loadBuilder(()=>{calls++;return Promise.resolve({});},'',[],true);
-  try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261208-settings-search');}finally{ui.close();}
+  try{assert.equal(calls,0);assert.equal(ui.navigations.length,1);assert.equal(new URL(ui.navigations[0]).searchParams.get('_ui'),'20261209-discord-board');}finally{ui.close();}
 });
 
 test("profile tabs preserve settings and keep grid preferences available", async () => {
@@ -593,4 +646,32 @@ test("Discord presence exposes each synchronized status and hides without a prof
       assert.equal(card.attributes.get("aria-label"), "Discord");
     } finally { renderer.dispose(); }
   }
+});
+
+test("offline live updates retain a previously synchronized status without reviving a cleared status", async () => {
+  const status = new Element();
+  const document = { documentElement: new Element(), body: new Element(), createElement: name => new Element(name) };
+  let stream;
+  class LiveStream {
+    constructor() { this.listeners = {}; stream = this; }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    close() {}
+    send(data) { this.listeners.profile({ data: JSON.stringify(data) }); }
+  }
+  const window = { IWTXZ_BACKEND_CONFIG: { discordGuildId: "123456789012345678", discordLiveUrl: "https://example.test" }, EventSource: LiveStream }; window.parent = window;
+  const profile = { id: "484816707798564894", guildId: window.IWTXZ_BACKEND_CONFIG.discordGuildId, member: true, updatedAt: Date.now(), username: "alice", status: "offline", statusText: "Сохранённый статус" };
+  vm.runInNewContext(customization, { window, document, location: new URL("https://example.test/"), URL, AbortSignal,
+    fetch: async () => Response.json(profile), setInterval: () => 1, clearInterval() {}, console });
+  const renderer = window.IwtxzProfileCustomization.createCustomizer({ discordStatus: status });
+  try {
+    renderer.apply({ discordSync: true, discordUserId: profile.id });
+    stream.send({ ...profile, statusText: null });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(status.textContent, "Сохранённый статус");
+    stream.send({ ...profile, status: "online", statusText: "" });
+    stream.send({ ...profile, statusText: null });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(status.textContent, "");
+    assert.equal(status.hidden, true);
+  } finally { renderer.dispose(); }
 });

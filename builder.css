@@ -133,8 +133,8 @@ h3 { font-size: 13px; font-weight: 600; }
 .password-eye { position: absolute; right: 9px; top: 0; bottom: 0; border: 0; color: var(--muted); background: transparent; font-size: 10px; }
 .field { display: flex; min-width: 0; flex-direction: column; gap: 7px; margin-bottom: 19px; color: #f5f5f5; font-size: 12px; font-weight: 500; }
 .decoration-settings { border: 1px solid #ffffff18; border-radius: 12px; margin: 14px 0 24px; padding: 15px; }
-.decoration-settings > summary { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; list-style: none; }
-.decoration-settings > summary > span { color: #777; font-size: 10px; }
+.decoration-settings-heading { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; }
+.decoration-settings-heading > span { color: #777; font-size: 10px; }
 .decoration-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 17px 0 12px; }
 .decoration-option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 10px 4px; border: 1px solid #ffffff12; border-radius: 10px; background: #050505; font-size: 9px; line-height: 1.4; }
 .decoration-option:hover { background: #0c0c0c; border-color: #ffffff40; }
@@ -147,7 +147,7 @@ h3 { font-size: 13px; font-weight: 600; }
 .social-field { min-width: 0; border: 1px solid #ffffff15; border-radius: 10px; background: #030303; }
 .social-field[open], .social-field.connected { border-color: #ffffff35; }
 .social-field > summary { display: flex; align-items: center; gap: 11px; padding: 14px; list-style: none; font-size: 11px; }
-.social-field > summary::-webkit-details-marker, .decoration-settings > summary::-webkit-details-marker { display: none; }
+.social-field > summary::-webkit-details-marker { display: none; }
 .social-field > summary > img { width: 20px; height: 20px; object-fit: contain; filter: drop-shadow(0 0 5px #ffffff70); }
 .social-field > summary > small { margin-left: auto; color: #707070; font-size: 9px; }
 .social-field.connected > summary > small { color: #ddd; }

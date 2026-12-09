@@ -8,6 +8,7 @@ const shared = ["backend-config.js", "backend-client.js", "builder.js", "builder
 shared.push('profile-layout.js','profile-layout.css','profile-decorations.js','profile-decorations.css');
 shared.push('site-chrome.js','site-chrome.css','site-audio-config.js','telegram-notification.js','winter-cabinet.css');
 shared.push('auth-ui.js','auth-ui.css','builder-discord-dialog.js','builder-discord-dialog.css','image-compression.js');
+shared.push('cabinet-i18n.js');
 shared.push('discord-badges.js','builder-discord-badges.js','builder-discord-badges.css');
 shared.push('profile-badge-overflow.js','profile-badge-overflow.css','login-gallery.js','login-gallery.css');
 shared.push('referral-auth.js','referral-init.js','profile-referral-display.js','referral-system.css');
