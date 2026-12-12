@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFile} from 'node:fs/promises';
+const source=await readFile(new URL('../music-playlist.js',import.meta.url),'utf8');
+const window={};vm.runInNewContext(source,{window,URL});
+const api=window.IwtxzMusicPlaylist;
+const track=(n)=>({url:'https://example.com/'+n+'.mp3',title:'Track '+n,cover:''});
+test('playlist preserves order, deduplicates and rejects unsafe media',()=>{
+  const rows=api.normalize([track(2),track(1),track(2),{url:'javascript:alert(1)'},...Array.from({length:40},(_,i)=>track(i+3))]);
+  assert.equal(rows.length,30);assert.equal(rows[0].title,'Track 2');assert.equal(rows[1].title,'Track 1');
+});
+test('playlist reordering does not mutate the source',()=>{
+  const rows=[track(1),track(2),track(3)];const moved=api.move(rows,2,0);
+  assert.equal(moved[0].title,'Track 3');assert.equal(rows[0].title,'Track 1');
+});
+test('queue advances and repeats only when enabled',()=>{
+  assert.equal(api.nextIndex(0,3,1,false),1);assert.equal(api.nextIndex(2,3,1,false),-1);
+  assert.equal(api.nextIndex(2,3,1,true),0);assert.equal(api.nextIndex(0,3,-1,true),2);
+});

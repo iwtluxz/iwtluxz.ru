@@ -19,6 +19,14 @@
   const entryButton = byId("entryButton");
   const pageMessage = byId("pageMessage");
   let currentSite = null;
+  const playlistPlayer=window.IwtxzMusicPlaylist?.createPlayback({root:player,audio,
+    canPlay:()=>Boolean(currentSite)&&entered&&!previewSuspended,
+    onSelect(track,play){
+      currentSite={...currentSite,music:assetUrl(track.url,"music"),musicTitle:track.title,musicCover:track.cover};
+      applyMusicTrack(currentSite);
+      if(play)void playMusic();else syncAudio();
+    }
+  });
   let referralOwner = "";
   function loadReferral(owner) {
     if (!owner || owner === referralOwner) return;
@@ -238,6 +246,30 @@
     else link.removeAttribute("href");
   }
 
+  function applyMusicTrack(site){
+    const isService=Boolean(window.IwtxzMusicServices?.source(site.music));
+    const corsChanged=ambient?.configure(site,site.music,isService);
+    const sourceChanged=corsChanged||(audio.getAttribute("src")||"")!==(isService?"":site.music);
+    byId("musicTitle").textContent = site.musicTitle;
+    const cover = assetUrl(site.musicCover, "musicCover");
+    byId("musicCover").hidden = !cover;
+    player.classList.toggle("no-cover", !cover);
+    if (cover) { if(byId("musicCover").getAttribute("src")!==cover)byId("musicCover").src = cover; }
+    else byId("musicCover").removeAttribute("src");
+    const embedded = servicePlayer?.apply(site.music, site.musicTitle);
+    player.hidden = !site.music || embedded;
+    volumeControl.hidden = !site.music || embedded;
+    document.body.classList.toggle("no-music", !site.music);
+    audio.loop = site.musicLoop !== false && (playlistPlayer?.count()||0)<=1;
+    if (sourceChanged) {
+      audio.pause();
+      if (site.music && !embedded) audio.src = site.music;
+      else audio.removeAttribute("src");
+      audio.load();
+      byId("musicError").hidden = true;
+    }
+  }
+
   function applySite(input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) return;
     const site = {
@@ -251,9 +283,8 @@
       music: assetUrl(input.music, "music")
     };
     const firstRender = !currentSite;
-    const isService = Boolean(window.IwtxzMusicServices?.source(site.music));
-    const corsChanged = ambient?.configure(site, site.music, isService);
-    const sourceChanged = corsChanged || (audio.getAttribute("src")||"") !== (isService?"":site.music);
+    const queued=playlistPlayer?.configure(site);
+    if(queued){site.music=assetUrl(queued.url,"music");site.musicTitle=queued.title;site.musicCover=queued.cover;}
     const ownerChanged = currentSite?.owner !== site.owner;
     currentSite = site;
     if (ownerChanged) loadReferral(site.owner);
@@ -287,24 +318,7 @@
     customization?.apply(site);
     window.IwtxzProfileFeatures?.showProfileViews(site, { preview: isPreview });
     fitProfileName();
-    byId("musicTitle").textContent = site.musicTitle;
-    const cover = assetUrl(site.musicCover, "musicCover");
-    byId("musicCover").hidden = !cover;
-    player.classList.toggle("no-cover", !cover);
-    if (cover) { if(byId("musicCover").getAttribute("src")!==cover)byId("musicCover").src = cover; }
-    else byId("musicCover").removeAttribute("src");
-    const embedded = servicePlayer?.apply(site.music, site.musicTitle);
-    player.hidden = !site.music || embedded;
-    volumeControl.hidden = !site.music || embedded;
-    document.body.classList.toggle("no-music", !site.music);
-    audio.loop = site.musicLoop !== false;
-    if (sourceChanged) {
-      audio.pause();
-      if (site.music && !embedded) audio.src = site.music;
-      else audio.removeAttribute("src");
-      audio.load();
-      byId("musicError").hidden = true;
-    }
+    applyMusicTrack(site);
     if (ownerChanged) restoreVolume(site.owner);
     applyBackground(site);
     entryButton.textContent = text(site.entryText, 80) || "click to enter…";

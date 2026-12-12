@@ -30,7 +30,7 @@
     ...Object.fromEntries(socialFields.map(key => [key, ""])),
     title: "", nickname: "", description: "", entryText: "click to enter...", discord: "", telegram: "", steam: "",
     avatar: "", background: "", backgroundType: "image",
-    music: "", musicTitle: "", musicCover: "", timeTheme: false, musicReactive: false, musicGlowColor: "#e1d8ff", showProfileLevel: true, profileLevelColor: "#eee8ff",
+    music: "", musicTitle: "", musicCover: "", musicPlaylist: [], timeTheme: false, musicReactive: false, musicGlowColor: "#e1d8ff", showProfileLevel: true, profileLevelColor: "#eee8ff",
     avatarSize: 150, avatarShape: "circle", backgroundDim: 58, accentColor: "#f5f5f7", font: "minecraft", customFont: "", musicLoop: true, showDiscord: true,
     nicknameGradient: false, nicknameGradientStart: "#ffffff", nicknameGradientEnd: "#a1a1aa", nicknameGradientAngle: 90,
     musicPlayerStyle: "classic", showButterfly: false, profileBadges: [], discordUserId: "", discordSync: false,
@@ -90,7 +90,13 @@
     updatePreview(); toast("Трек скачан и выбран");
     return downloaded;
   } });
-  const musicLibrary = window.IwtxzMusicLibrary?.create({ onSelect(track) {
+  const playlistEditor=window.IwtxzMusicPlaylist?.createEditor({
+    getTracks:()=>currentSite.musicPlaylist,
+    getCurrent:()=>({url:currentSite.music,title:$("#musicTitle").value,cover:currentSite.musicCover}),
+    onChange(tracks){if(accountReady){currentSite.musicPlaylist=tracks;updatePreview();}},
+    onMessage(message){if(accountReady)toast(message);}
+  });
+  const musicLibrary = window.IwtxzMusicLibrary?.create({ onAdd(track){if(accountReady)playlistEditor?.add(track);}, onSelect(track) {
     if (!accountReady) return;
     currentSite.music = track.url;
     $("#musicUrl").value = track.url;
@@ -336,15 +342,17 @@
     site.descriptionColor = $("#descriptionColorEnabled").checked ? $("#descriptionColor").value : "";
     site.profileBadges = all("[data-profile-badge]:checked").map((input) => input.dataset.profileBadge).filter((badge) => decorativeBadges.has(badge));
     site.discordBadges = window.IwtxzDiscordBadgePicker?.readSelected?.() || currentSite.discordBadges || [];
+    site.musicPlaylist=window.IwtxzMusicPlaylist?.normalize(site.musicPlaylist) || site.musicPlaylist || [];
     return site;
   }
 
   function snapshot(site) {
-    return JSON.stringify(Object.fromEntries([...textFields, ...numberFields, ...optionFields, ...boolFields, ...assetFields, "descriptionColor", "profileBadges", "discordBadges", "discordHiddenBadges", "objectPositions", "layoutVersion"].map((key) => [key, key==='objectPositions'?normalizePositions(site[key]):site[key]])));
+    return JSON.stringify(Object.fromEntries([...textFields, ...numberFields, ...optionFields, ...boolFields, ...assetFields, "descriptionColor", "profileBadges", "discordBadges", "discordHiddenBadges", "objectPositions", "layoutVersion", "musicPlaylist"].map((key) => [key, key==='objectPositions'?normalizePositions(site[key]):site[key]])));
   }
 
   function writeEditor(site) {
     currentSite = { ...defaults, ...site };
+    currentSite.musicPlaylist=window.IwtxzMusicPlaylist?.normalize(currentSite.musicPlaylist) || currentSite.musicPlaylist || [];
     currentSite.discordBadges = window.IwtxzDiscordBadges?.normalize(currentSite.discordBadges) || currentSite.discordBadges;
     currentSite.discordHiddenBadges = window.IwtxzDiscordBadges?.normalize(currentSite.discordHiddenBadges) || currentSite.discordHiddenBadges;
     window.IwtxzDiscordBadgePicker?.applySelected?.(currentSite.discordBadges);
@@ -359,6 +367,7 @@
     all("[data-upload]").forEach((field) => { field.value = ""; });
     all("[data-file-note]").forEach((note) => { note.textContent = fileHints[note.dataset.fileNote]; });
     if (currentSite.customFont) document.querySelector('[data-file-note="customFont"]').textContent = "Свой шрифт добавлен · можно заменить другим файлом";
+    playlistEditor?.reset();
     savedSnapshot = snapshot(readEditor());
     dirty = false;
     updatePreview();
@@ -760,6 +769,8 @@
     const lost=Object.keys(labels).filter(key=>Object.hasOwn(data.site||{},key)||site[key]!==defaults[key]).filter(key=>data.site?.[key]!==site[key]);
     if(JSON.stringify(data.site?.discordBadges||[])!==JSON.stringify(site.discordBadges||[]))lost.push('discordBadges');
     labels.discordBadges='значки Discord';
+    if(JSON.stringify(window.IwtxzMusicPlaylist?.normalize(data.site?.musicPlaylist)||[])!==JSON.stringify(site.musicPlaylist||[]))lost.push("musicPlaylist");
+    labels.musicPlaylist="плейлист";
     if(JSON.stringify(normalizePositions(data.site?.objectPositions))!==JSON.stringify(normalizePositions(site.objectPositions)))lost.push('objectPositions');
     labels.objectPositions='расположение блоков';
     if(lost.length)throw new Error(`Сервер не подтвердил ${lost.map(key=>labels[key]).join(", ")}. Выбор остался в редакторе. Попробуй сохранить ещё раз.`);

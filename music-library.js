@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  function create({ onSelect }) {
+  function create({ onSelect, onAdd }) {
     const root = document.querySelector("#musicLibrary");
     if (!root) return null;
     const list = root.querySelector("[data-library-list]");
@@ -31,7 +31,9 @@
           try { await request("remove",{id:track.id}); if(current===version)void refresh(); }
           catch(error) { if(current===version) { status(error.message,true); remove.disabled=false; } }
         });
-        row.append(button,remove); list.append(row);
+        row.append(button);
+        if(onAdd){const add=document.createElement("button");add.type="button";add.className="iwtxz-pl-button iwtxz-pl-library-add";add.textContent="+";add.title="Добавить в плейлист";add.setAttribute("aria-label","Добавить в плейлист: "+track.title);add.addEventListener("click",()=>onAdd(track));row.append(add);}
+        row.append(remove); list.append(row);
       }
       const jobs = Array.isArray(data.jobs) ? data.jobs : [];
       const running = jobs.find(job => ["queued","downloading"].includes(job.state));

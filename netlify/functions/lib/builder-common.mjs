@@ -331,6 +331,15 @@ export function normalizeSite(input, username) {
   if (!/^#[a-fA-F0-9]{6}$/.test(result.discordPanelColor)) throw new HttpError(400, "Некорректный цвет Discord-профиля.", "invalid_setting");
   result.discordPanelColor = result.discordPanelColor.toLowerCase();
   result.musicLoop = bool(input.musicLoop, defaults.musicLoop);
+  const queue=input.musicPlaylist===undefined?[]:input.musicPlaylist;
+  if(!Array.isArray(queue)||queue.length>30)throw new HttpError(400,"Некорректный плейлист.","invalid_setting");
+  const seen=new Set();
+  result.musicPlaylist=queue.map(item=>{
+    if(!item||typeof item!=="object"||Array.isArray(item))throw new HttpError(400,"Некорректный трек.","invalid_setting");
+    const url=cleanAsset(item.url,username);
+    if(!url||seen.has(url))throw new HttpError(400,"Пустой или повторяющийся трек.","invalid_setting");
+    seen.add(url);return {url,title:text(item.title,"Трек",100)||"Трек",cover:cleanAsset(item.cover,username)};
+  });
   return result;
 }
 

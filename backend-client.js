@@ -882,6 +882,10 @@
       const hasFeatures = (site.nicknameAnimation && site.nicknameAnimation !== "none") || (site.avatarDecoration && site.avatarDecoration !== "none") || newSocials.some(key => Boolean(site[key]));
       let settingsCapabilities;
       const loadCapabilities=()=>settingsCapabilities ||= Promise.resolve(getClient().rpc('builder_capabilities'));
+      if(Array.isArray(site.musicPlaylist)&&site.musicPlaylist.length){
+        const capabilities=await loadCapabilities();
+        if(capabilities.error||capabilities.data?.musicPlaylist!==true)throw error(503,'Для сохранения плейлиста нужно обновление базы 20261213_music_playlist.sql. Треки остались в редакторе.','backend_features_update_required');
+      }
       if (site.discordDetails === true || ["discordBio", "discordGames", "discordFavoriteGame", "discordFavoriteGames", "discordWishlist", "discordMemberSince", "discordIntegrations", "discordActivityNote"].some(key => site[key]) || (site.discordPanelColor && site.discordPanelColor.toLowerCase() !== "#5865f2")) {
         const capabilities = await loadCapabilities();
         if (capabilities.error || capabilities.data?.discordProfileDetails !== true) throw error(503, "Для подробной карточки Discord нужно обновить базу. Настройки остались в редакторе.", "backend_features_update_required");
