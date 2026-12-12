@@ -1,0 +1,25 @@
+[Unit]
+Description=iwtxz read-only Rust music API (parallel test service)
+After=network-online.target iwtxz-music.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=iwtxz-music
+Group=iwtxz-music
+EnvironmentFile=/etc/iwtxz-music.env
+Environment=MUSIC_RUST_PORT=8788
+ExecStart=/opt/iwtxz-music-rust/iwtxz-music-read
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=/var/lib/iwtxz-music
+MemoryMax=128M
+TasksMax=48
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,50 @@
+# Rust music API — этап 1 (параллельный сервис)
+
+Цель: перенести чтение библиотеки и HTTP-отдачу файлов без риска для текущей системы. Axum + Tokio, SQLite (SQLx), HTTP-клиент Supabase с повторным использованием соединений. Сервис читает ту же библиотеку и не создаёт/изменяет записи. Публичные URL, формат JSON, архивирование файлов и плейлисты остаются прежними.
+
+| Маршрут | Rust :8788 | Python :8787 |
+|---|---|---|
+| GET /health | да | да |
+| GET /v1/library | да | да |
+| GET/HEAD /media/<uuid>.mp3 | да, поток + Range | да |
+| POST /v1/import, /v1/remember, /v1/remove | нет | да |
+| GET /v1/catalog/search | нет | да |
+
+Очередь скачивания, yt-dlp, FFmpeg, поиск, Discord и сайт пока не меняются. Никаких миграций Supabase. Rust не открывается в интернет, слушает только 127.0.0.1:8788. Не перенаправляйте весь API на 8788.
+
+## Сборка и тесты
+
+В каталоге rust-backend (нужен Rust stable и системный C-компилятор для SQLite):
+
+```sh
+cargo test
+cargo build --release
+```
+
+Первая сборка создаст Cargo.lock, его следует сохранить в GitHub до production-развёртывания. После фиксации используйте cargo test --locked и cargo build --release --locked. CI собирает и тестирует этот сервис без доступа к production. Тесты проверяют чтение существующей SQLite, отказ записи, авторизацию через тестовый сервер, изоляцию пользователей, CORS, HTTP Range и HEAD.
+
+## Параллельная проверка на VPS 13.141.51.11
+
+Выполнять только после успешной сборки и тестов. Использовать текущий env-файл, не копировать секреты в репозиторий. Из каталога rust-backend со собранным бинарником:
+
+```sh
+sudo install -d -m 755 /opt/iwtxz-music-rust
+sudo install -m 755 target/release/iwtxz-music-read /opt/iwtxz-music-rust/
+sudo install -m 644 iwtxz-music-rust.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start iwtxz-music-rust
+sudo systemctl status iwtxz-music-rust --no-pager
+curl -fsS http://127.0.0.1:8788/health
+curl -fsS http://127.0.0.1:8787/health
+python3 benchmark.py --count 200 --concurrency 8
+```
+
+Старый сервис не останавливать. Не включать Rust автозапуском до проверки. Если SQLite использует журнал WAL, проверить, что read-only соединение может открыть существующие WAL/SHM файлы. Не менять режим журнала в живой базе ради теста. Для отключения: sudo systemctl stop iwtxz-music-rust.
+
+## Сравнение
+
+Health — только дымовая проверка, она не показывает ускорение музыки. Для реального сравнения запустить benchmark.py --path library с MUSIC_TEST_TOKEN, заданным локально, либо --path media --media-id <UUID существующего MP3>. Не передавать токены в чат. Сравнить статусы, p50, p95, запросы/сек, CPU и память (systemctl show iwtxz-music iwtxz-music-rust -p MemoryCurrent -p CPUUsageNSec до и после серии). Повторить несколько раз при одинаковой нагрузке. Не считать скорость внешнего скачивания результатом миграции.
+
+## Дальнейшее переключение (отдельный этап)
+
+После успешного A/B теста и проверки реального профиля можно направить только точный маршрут /v1/library и подходящий маршрут /media/… на 8788 в существующем nginx vhost, оставив все POST, поиск и Discord на действующих upstream. Сначала сохранить копию vhost, проверить nginx -t, затем reload. Откат — вернуть копию и reload. Не переключать маршруты сейчас: скорость и совместимость на реальном VPS ещё не подтверждены.

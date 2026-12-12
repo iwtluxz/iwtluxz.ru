@@ -1,0 +1,32 @@
+name: Rust music API
+on:
+  push:
+    paths:
+      - 'rust-backend/**'
+      - '.github/workflows/rust-music.yml'
+  pull_request:
+    paths:
+      - 'rust-backend/**'
+      - '.github/workflows/rust-music.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: rust-backend
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo +stable test
+      - run: cargo +stable build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iwtxz-music-read-linux-x86_64
+          path: |
+            rust-backend/target/release/iwtxz-music-read
+            rust-backend/Cargo.lock
+          retention-days: 7
