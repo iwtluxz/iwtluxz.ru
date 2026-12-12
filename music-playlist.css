@@ -47,3 +47,14 @@
  .track-card.iwtxz-player-classic.iwtxz-playlist-enabled .track-card-action{width:22px}
 }
 @media(max-width:420px){.iwtxz-pl-editor{padding:11px}.iwtxz-pl-row{gap:4px;padding:5px}.iwtxz-pl-row .iwtxz-pl-art{width:28px;height:28px}.iwtxz-pl-actions .iwtxz-pl-button{min-width:23px;width:23px}.iwtxz-pl-grip{display:none}}
+
+/* Inline track renaming, confined to the cabinet. */
+.iwtxz-pl-rename svg{width:13px;height:13px;flex:none}
+.iwtxz-pl-row.is-renaming{flex-wrap:wrap;cursor:default;border-color:#ffffff30}
+.iwtxz-pl-title-editor{display:flex;align-items:center;gap:6px;flex:0 0 100%;min-width:0;padding:3px 1px 1px;box-sizing:border-box}
+.iwtxz-pl-title-editor .iwtxz-pl-title-input{flex:1;min-width:0;width:0;box-sizing:border-box;padding:8px 10px;border:1px solid #ffffff25;border-radius:8px;background:#090909;color:inherit;font:inherit;font-size:12px;line-height:1.55;outline:none}
+.iwtxz-pl-title-editor .iwtxz-pl-title-input:focus{border-color:#ffffff80}
+.iwtxz-pl-title-editor .iwtxz-pl-title-input[aria-invalid="true"]{border-color:#ff7777}
+.iwtxz-pl-title-editor .iwtxz-pl-button{width:30px;height:34px;padding:0}
+.iwtxz-pl-title-editor .iwtxz-pl-rename-save{background:#ffffff14}
+@media(max-width:420px){.iwtxz-pl-row .iwtxz-pl-actions{gap:2px}.iwtxz-pl-rename svg{width:12px;height:12px}}

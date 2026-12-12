@@ -33,3 +33,25 @@ test('playback uses the existing buttons without creating a public playlist menu
   audio.handlers.ended();assert.equal(played.length,3);
   player.configure({...site,musicPlaylist:[]});assert.equal(previous.disabled,true);assert.equal(next.disabled,true);
 });
+
+test('rename edits only the chosen title, keeping media and order intact',()=>{
+  const rows=[track(1),{...track(2),cover:'https://example.com/art.png'}];
+  const changed=api.rename(rows,rows[1].url,'  Новое название  ');
+  assert.equal(changed[1].title,'Новое название');
+  assert.equal(changed[1].url,rows[1].url);
+  assert.equal(changed[1].cover,rows[1].cover);
+  assert.equal(changed[0].title,rows[0].title);
+  assert.equal(rows[1].title,'Track 2');
+  assert.equal(api.rename(rows,rows[1].url,'   '),rows);
+  assert.equal(api.rename(rows,rows[1].url,'x'.repeat(120))[1].title.length,100);
+});
+test('editing title metadata does not reset current track index',()=>{
+  const make=()=>({addEventListener(){},setAttribute(){}});
+  const audio=make(),root={querySelector(){return make();},classList:{toggle(){}}};
+  const player=api.createPlayback({root,audio,onSelect(){}});
+  const site={owner:'test',musicPlaylist:[track(1),track(2)],musicLoop:true};
+  player.configure(site);player.step(1,true);
+  const updated=api.rename(site.musicPlaylist,track(2).url,'Renamed');
+  assert.equal(player.configure({...site,musicPlaylist:updated}).title,'Renamed');
+  assert.equal(player.active().url,track(2).url);
+});
