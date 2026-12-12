@@ -133,6 +133,7 @@
     let settings = {};
     let lastSnapshot = null;
     let renderedDiscordBadges = null;
+    let initialDiscordRequest=null,initialFontRequest=null;
     let requestedUser = "";
     let fetchSerial = 0;
     let fontSerial = 0;
@@ -384,6 +385,7 @@
         return;
       }
       fontKey = key;
+      initialFontRequest=null;
       const serial = ++fontSerial;
       if (loadedFont) document.fonts?.delete(loadedFont);
       loadedFont = null;
@@ -396,7 +398,7 @@
       notifyFont("loading", site.customFont);
       const family = `IwtxzCustom${serial}`;
       const face = new FontFace(family, `url(${JSON.stringify(source)})`, { display: "swap" });
-      face.load().then(loaded => {
+      initialFontRequest=face.load().then(loaded => {
         if (disposed || serial !== fontSerial) return;
         document.fonts.add(loaded);
         loadedFont = loaded;
@@ -667,9 +669,10 @@
         ++fetchSerial;
         clearInterval(pollTimer);
         pollTimer = 0;
+        initialDiscordRequest=null;
         if (userId) {
           notify("waiting");
-          void refreshDiscord(userId);
+          initialDiscordRequest=refreshDiscord(userId);
           pollTimer = setInterval(() => { if (!document.hidden) void refreshDiscord(requestedUser); }, 60_000);
         }
       }
@@ -689,7 +692,16 @@
       clearInterval(pollTimer);
       if (loadedFont) document.fonts?.delete(loadedFont);
     }
-    return Object.freeze({ apply, dispose });
+    function prepareInitialLayout(){
+      // Bound the initial wait; a failed external service must not block entry.
+      const pending=[liveReady?null:initialDiscordRequest,initialFontRequest,
+        document.fonts?.status==='loading'?document.fonts.ready:null].filter(Boolean);
+      if(!pending.length)return null;
+      let timeout;
+      return Promise.race([Promise.allSettled(pending),new Promise(resolve=>{timeout=setTimeout(resolve,1500);})])
+        .finally(()=>clearTimeout(timeout));
+    }
+    return Object.freeze({ apply, dispose, prepareInitialLayout, prepareLayout(){profileLayout?.prepare?.();} });
   }
   window.IwtxzProfileCustomization = Object.freeze({ createCustomizer });
 })();

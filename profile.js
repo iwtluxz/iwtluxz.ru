@@ -169,9 +169,10 @@
   }
 
   function enter() {
-    if (!currentSite || entered) return;
+    if (!currentSite || entered || document.body.classList.contains('is-loading')) return;
     entered = true;
     document.body.classList.add("is-entered");
+    customization?.prepareLayout?.();
     overlay.classList.add("is-hidden");
     if (overlay.contains(document.activeElement)) {
       byId("profileName").tabIndex = -1;
@@ -308,9 +309,7 @@
     applyBackground(site);
     entryButton.textContent = text(site.entryText, 80) || "click to enter…";
     byId("profile").hidden = false;
-    pageMessage.hidden = true;
-    document.body.classList.remove("is-loading");
-    if (firstRender) {
+    const finishInitialRender=()=>{
       if (isPreview || params.get("demo") === "1") {
         entered = true;
         document.body.classList.add("is-entered");
@@ -318,11 +317,22 @@
       } else {
         overlay.hidden = false;
       }
+      try{customization?.prepareLayout?.();}
+      catch(error){console.warn("Initial profile layout:",error);}
+      finally{
+        pageMessage.hidden = true;
+        document.body.classList.remove("is-loading");
+      }
+      if (!isPreview && window.parent !== window) {
+        window.parent.postMessage({ type: "iwtxz-public-profile-ready", title: document.title }, location.origin);
+      }
+    };
+    if(firstRender){
+      const ready=customization?.prepareInitialLayout?.();
+      if(ready)void ready.then(finishInitialRender,finishInitialRender);
+      else finishInitialRender();
     }
     syncAudio();
-    if (!isPreview && window.parent !== window) {
-      window.parent.postMessage({ type: "iwtxz-public-profile-ready", title: document.title }, location.origin);
-    }
   }
 
   byId("discordButton").addEventListener("click", copyDiscord);

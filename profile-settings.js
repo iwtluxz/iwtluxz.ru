@@ -230,11 +230,16 @@
     }
   }
 
+  async function revealPreparedProfile(){
+    try{await customization?.prepareInitialLayout?.();customization?.prepareLayout?.();}
+    catch(error){console.warn("Initial profile layout:",error);}
+    finally{revealProfile();}
+  }
   if (window.IwtxzBackend?.isConfigured()) {
     window.IwtxzBackend.request(`/api/builder/profile/${encodeURIComponent(profile)}`)
       .then((data) => { if (data?.site) apply(data.site); })
       .catch(() => {})
-      .finally(revealProfile);
+      .finally(revealPreparedProfile);
   } else if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 7000);
@@ -242,6 +247,6 @@
       .then((response) => response.ok ? response.json() : null)
       .then((data) => { if (data?.site) apply(data.site); })
       .catch(() => {})
-      .finally(() => { clearTimeout(timeout); revealProfile(); });
+      .finally(() => { clearTimeout(timeout); return revealPreparedProfile(); });
   } else revealProfile();
 })();
