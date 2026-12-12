@@ -68,7 +68,7 @@
     if (!source) throw new Error('Ссылка на трек недействительна.');
     currentSite.music=source.url;
     savedServiceMusic=source.url;
-    currentSite.musicCover=track.cover || "";
+    currentSite.musicCover=track.cover || currentSite.musicCover || "";
     $("#musicUrl").value=source.url;
     $("#musicTitle").value=track.metadataMissing?track.title:`${track.artist} — ${track.title}`;
     const coverField=document.querySelector('[data-asset-url="musicCover"]');
@@ -83,7 +83,7 @@
     if(currentSite.musicPlaylist?.length){playlistEditor?.add({...downloaded,cover:track.cover||""});return downloaded;}
     if(currentSite.music!==previousMusic)throw new Error('Трек скачан в библиотеку. Ты уже выбрал другую музыку; она осталась на странице.');
     currentSite.music = downloaded.url;
-    currentSite.musicCover = track.cover || "";
+    currentSite.musicCover = track.cover || currentSite.musicCover || "";
     $("#musicUrl").value = downloaded.url;
     $("#musicTitle").value = track.metadataMissing?downloaded.title:`${track.artist} — ${track.title}`;
     const coverField = document.querySelector('[data-asset-url="musicCover"]');
@@ -93,7 +93,9 @@
   } });
   const playlistEditor=window.IwtxzMusicPlaylist?.createEditor({
     getTracks:()=>currentSite.musicPlaylist,
-    getCurrent:()=>({url:currentSite.music,title:$("#musicTitle").value,cover:currentSite.musicCover}),
+    getCurrent:()=>({url:currentSite.music,title:$("#musicTitle").value,cover:""}),
+    getSharedCover:()=>currentSite.musicCover,
+    onUploadCover:(input,url)=>uploadFile(input,false,url),
     onUpload:input=>uploadFile(input,true),
     onChange(tracks){if(accountReady){currentSite.musicPlaylist=tracks;updatePreview();}},
     onMessage(message){if(accountReady)toast(message);}
@@ -102,7 +104,7 @@
     if (!accountReady) return;
     if(currentSite.musicPlaylist?.length){playlistEditor?.add(track);return;}
     currentSite.music = track.url;
-    currentSite.musicCover=track.cover||"";
+    currentSite.musicCover=track.cover||currentSite.musicCover||"";
     $("#musicUrl").value = track.url;
     $("#musicTitle").value = track.title;
     const coverField=document.querySelector('[data-asset-url="musicCover"]');
@@ -391,6 +393,7 @@
 
   function updatePreview() {
     currentSite = readEditor();
+    playlistEditor?.syncCover();
     all("[data-library-font]").forEach((button) => {
       button.setAttribute("aria-pressed", String(currentSite.font === "custom" && currentSite.customFont === libraryFontPath(button.dataset.libraryFont)));
     });
@@ -808,11 +811,11 @@
   }
 
   const mimeByExtension = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", mp4: "video/mp4", webm: "video/webm", mp3: "audio/mpeg", ogg: "audio/ogg", wav: "audio/wav", m4a: "audio/mp4", woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf", otf: "font/otf" };
-  async function uploadFile(input,addToPlaylist=false) {
+  async function uploadFile(input,addToPlaylist=false,coverTarget=undefined) {
     if (!accountReady) return;
     const file = input.files?.[0];
     if (!file || !currentUser) return;
-    const key = addToPlaylist?"music":input.dataset.upload;
+    const key = coverTarget!==undefined?"musicCover":addToPlaylist?"music":input.dataset.upload;
     const version = sessionVersion;
     const extensionType = mimeByExtension[file.name.split(".").pop().toLowerCase()] || "";
     const type = key === "customFont" || (key === "music" && extensionType === "audio/mp4") ? extensionType : file.type || extensionType;
@@ -836,6 +839,11 @@
       status("#editorStatus", `Загружаем «${file.name}»…`);
       const result = await api(`/api/builder/assets/upload?kind=${key}&name=${encodeURIComponent(upload.name)}`, { method: "POST", headers: { "content-type": image && upload !== file ? upload.type : type }, body: upload, upload: true });
       if (version !== sessionVersion) return;
+      if(key==="musicCover"&&typeof coverTarget==="string"){
+        if(playlistEditor?.setCover(coverTarget,result.url))status("#editorStatus","Обложка трека загружена. Примени изменения к странице.","ok");
+        else status("#editorStatus","Трек больше не находится в плейлисте.","error");
+        return;
+      }
       const newTitle=String(file.name.replace(/\.[^.]+$/, "")).trim().slice(0,80)||"Мой трек";
       if(key==="music"&&(addToPlaylist||currentSite.musicPlaylist?.length)){
         const added=playlistEditor?.add({url:result.url,title:newTitle,cover:""});
@@ -849,9 +857,6 @@
       if (key === "background") $("#backgroundType").value = type.startsWith("video/") ? "video" : "image";
       if (key === "music") {
         $("#musicTitle").value = newTitle;
-        currentSite.musicCover="";
-        const coverField=document.querySelector('[data-asset-url="musicCover"]');
-        if(coverField)coverField.value="";
         void musicLibrary?.remember(result.url,newTitle);
       }
       if (key === "customFont") $("#font").value = "custom";

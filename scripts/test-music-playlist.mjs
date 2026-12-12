@@ -55,3 +55,22 @@ test('editing title metadata does not reset current track index',()=>{
   assert.equal(player.configure({...site,musicPlaylist:updated}).title,'Renamed');
   assert.equal(player.active().url,track(2).url);
 });
+
+test('tracks inherit the shared cover, explicit artwork stays independent',()=>{
+  const common='https://example.com/common.png', custom='https://example.com/own.png';
+  const rows=[track(1),{...track(2),cover:custom},track(3)];
+  const make=()=>({addEventListener(){},setAttribute(){}});
+  const selections=[],player=api.createPlayback({root:{querySelector(){return make();},classList:{toggle(){}}},audio:make(),onSelect:t=>selections.push(t.cover)});
+  const site={owner:'test',musicPlaylist:rows,musicCover:common};
+  assert.equal(player.configure(site).cover,common);
+  player.step(1,true);player.step(1,true);
+  assert.equal(selections[0],custom);assert.equal(selections[1],common);
+  const changed=api.setTrackCover(rows,rows[1].url,'');
+  assert.equal(changed[1].cover,'');assert.equal(rows[1].cover,custom);
+  assert.equal(changed[1].url,rows[1].url);assert.equal(changed[1].title,rows[1].title);
+  assert.equal(api.resolveCover(changed[1],common).cover,common);
+  assert.equal(api.setTrackCover(rows,rows[0].url,'javascript:alert(1)'),rows);
+  assert.equal(api.resolveCover(track(1),'').cover,'');
+  assert.equal(player.configure({...site,musicCover:custom}).cover,custom);
+  assert.equal(player.active().url,rows[2].url);
+});
