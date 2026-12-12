@@ -8,7 +8,7 @@ Type=simple
 User=iwtxz-music
 Group=iwtxz-music
 EnvironmentFile=/etc/iwtxz-music.env
-Environment=MUSIC_RUST_PORT=8788
+Environment=MUSIC_RUST_PORT=8797
 ExecStart=/opt/iwtxz-music-rust/iwtxz-music-read
 Restart=on-failure
 RestartSec=5

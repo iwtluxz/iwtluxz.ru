@@ -275,7 +275,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(App { db, media: root.join("media"), supabase, public_key, client, origins,
         auth: Mutex::new(HashMap::new()), auth_slots: Semaphore::new(16), stream_slots: Arc::new(Semaphore::new(64)) });
     // Deliberately ignore the Python PORT variable. Sidecar must not take over 8787.
-    let port: u16 = env::var("MUSIC_RUST_PORT").unwrap_or_else(|_| "8788".into()).parse()?;
+    let port: u16 = env::var("MUSIC_RUST_PORT").unwrap_or_else(|_| "8797".into()).parse()?;
     let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!(%addr, "read-only Rust music API ready");

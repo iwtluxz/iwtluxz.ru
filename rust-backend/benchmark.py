@@ -52,7 +52,7 @@ if __name__ == "__main__":
         if not re.fullmatch(r"[a-f0-9]{32}",args.media_id):p.error("valid media id required")
         path="/media/"+args.media_id+".mp3"
         headers["Range"]="bytes=0-65535"
-    print(f"{args.path}: Python 8787 vs Rust 8788; {args.count} requests, concurrency {args.concurrency}")
+    print(f"{args.path}: Python 8787 vs Rust 8797; {args.count} requests, concurrency {args.concurrency}")
     first=run(8787,path,args.count,args.concurrency,headers)
-    second=run(8788,path,args.count,args.concurrency,headers)
+    second=run(8797,path,args.count,args.concurrency,headers)
     raise SystemExit(0 if first and second else 1)
