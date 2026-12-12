@@ -132,6 +132,7 @@
   function createCustomizer(nodes = {}) {
     let settings = {};
     let lastSnapshot = null;
+    let renderedDiscordBadges = null;
     let requestedUser = "";
     let fetchSerial = 0;
     let fontSerial = 0;
@@ -444,7 +445,8 @@
       const enabled = Boolean(copyName || (settings.discordSync && requestedUser) || (settings.discordShowBadges!==false&&chosenBadges.length));
       if (nodes.discordName) {
         const name = displayName || "Discord";
-        nodes.discordName.textContent = displayDiscordName(name);
+        const visibleName=displayDiscordName(name);
+        if(nodes.discordName.textContent!==visibleName)nodes.discordName.textContent = visibleName;
         nodes.discordName.title = name;
       }
       if (nodes.discordCard) {
@@ -464,7 +466,7 @@
       }
       const avatar = settings.discordUseAvatar !== false && profile ? discordAvatar(profile.avatarUrl) || asset(settings.avatar) : asset(settings.avatar);
       if (nodes.discordAvatar) {
-        if (avatar) nodes.discordAvatar.src = avatar;
+        if (avatar) { if(nodes.discordAvatar.src!==avatar)nodes.discordAvatar.src = avatar; }
         else nodes.discordAvatar.removeAttribute("src");
         nodes.discordAvatar.hidden = !avatar;
         const wrap = nodes.discordAvatar.closest(".discord-card-media, .discord-avatar-wrap");
@@ -479,11 +481,17 @@
         if (profile && nodes.discordCard) nodes.discordCard.setAttribute("aria-label", `${copyName ? `Скопировать Discord: ${copyName}` : "Discord"} · ${presenceLabel}`);
       }
       const statusText = settings.discordShowStatus !== false && profile ? text(profile.statusText, 240) : "";
-      if (nodes.discordStatus) { nodes.discordStatus.textContent = statusText; nodes.discordStatus.hidden = !statusText; nodes.discordStatus.style.display = statusText ? "" : "none"; }
+      if (nodes.discordStatus) { if(nodes.discordStatus.textContent!==statusText)nodes.discordStatus.textContent = statusText; nodes.discordStatus.hidden = !statusText; nodes.discordStatus.style.display = statusText ? "" : "none"; }
       const activity = settings.discordShowActivity !== false && profile?.activity;
       const activityText = activity ? [activity.type === 1 ? 'В эфире' : '', text(activity.name, 80), text(activity.details, 100), text(activity.state, 100)].filter(Boolean).join(" · ") : "";
-      if (nodes.discordActivity) { nodes.discordActivity.textContent = activityText; nodes.discordActivity.hidden = !activityText; }
-      if (nodes.discordBadges) {
+      if (nodes.discordActivity) { if(nodes.discordActivity.textContent!==activityText)nodes.discordActivity.textContent = activityText; nodes.discordActivity.hidden = !activityText; }
+      // Reuse the badge DOM during identical presence updates.
+      const guild=profile?.primaryGuild;
+      const badgesKey=JSON.stringify([settings.discordShowBadges!==false,settings.showDiscord!==false,
+        settings.discordBadgeLimit,Boolean(window.IwtxzBadgeOverflow),guild?.guildId,guild?.badge,guild?.tag,
+        chosenBadges.map(item=>[item.id,item.label,item.image])]);
+      if (nodes.discordBadges && renderedDiscordBadges!==badgesKey) {
+        renderedDiscordBadges=badgesKey;
         const content = [];
         let hasVisibleBadges = false;
         if (settings.discordShowBadges !== false) {

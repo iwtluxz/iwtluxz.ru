@@ -320,3 +320,22 @@ test('Discord collision resolution never flips a card above its socials when anc
   const above=[{key:'socials',order:330,rect:{left:300,top:320,width:200,height:20}},{key:'discord',order:250,rect:{left:300,top:230,width:200,height:40}}];
   assert.equal(resolve(above,600,false).positions.get('discord').top,230);
 });
+
+
+test('Discord layout changes animate independently of hover and identical targets are not restarted',()=>{
+  const discord=nodeFixture({left:310,top:360,width:180,height:60});
+  const page=fixture(false,null,null,[],null,discord.node),layout=page.api.create(),animations=[];
+  page.classes.add('is-entered');
+  discord.node.animate=(frames,options)=>{const entry={frames,options,cancelled:false,cancel(){this.cancelled=true;}};animations.push(entry);return entry;};
+  layout.apply({layoutVersion:2});page.flush();
+  assert.equal(animations.length,0);
+  discord.box.top-=40;page.resize(800,600);page.flush();
+  assert.equal(animations.length,1);
+  assert.equal(animations[0].frames[0].translate,'0px 40px');
+  assert.equal(animations[0].options.composite,'add');
+  assert.equal(discord.node.getBoundingClientRect().top,320);
+  page.resize(800,600);page.flush();
+  assert.equal(animations.length,1);
+  assert.equal(animations[0].cancelled,false);
+  layout.dispose();assert.equal(animations[0].cancelled,true);
+});
