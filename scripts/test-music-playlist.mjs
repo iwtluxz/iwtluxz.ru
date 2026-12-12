@@ -18,3 +18,18 @@ test('queue advances and repeats only when enabled',()=>{
   assert.equal(api.nextIndex(0,3,1,false),1);assert.equal(api.nextIndex(2,3,1,false),-1);
   assert.equal(api.nextIndex(2,3,1,true),0);assert.equal(api.nextIndex(0,3,-1,true),2);
 });
+
+test('playback uses the existing buttons without creating a public playlist menu',()=>{
+  const make=()=>({disabled:true,handlers:{},addEventListener(name,fn){this.handlers[name]=fn;},setAttribute(){}});
+  const previous=make(),next=make(),audio=make(),played=[];
+  const root={querySelector(q){return q.includes('previous')?previous:next;},classList:{toggle(){}}};
+  const player=api.createPlayback({root,audio,onSelect:t=>played.push(t.title)});
+  const site={owner:'test',musicPlaylist:[track(1),track(2)],musicLoop:false};
+  assert.equal(player.configure(site).title,'Track 1');
+  assert.equal(previous.disabled,true);assert.equal(next.disabled,false);
+  next.handlers.click();assert.equal(played[0],'Track 2');assert.equal(next.disabled,true);
+  previous.handlers.click();assert.equal(played[1],'Track 1');
+  audio.handlers.ended();assert.equal(played[2],'Track 2');
+  audio.handlers.ended();assert.equal(played.length,3);
+  player.configure({...site,musicPlaylist:[]});assert.equal(previous.disabled,true);assert.equal(next.disabled,true);
+});

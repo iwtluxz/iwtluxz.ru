@@ -88,7 +88,7 @@
     const embedded = servicePlayer?.apply(music, musicTitle);
     ambient?.configure(site, music, embedded);
     const track = document.querySelector("[data-track-title]");
-    if (track) track.textContent = musicTitle;
+    if (track) {track.textContent = musicTitle;track.title=musicTitle;}
     const coverUrl = safeAsset(site.musicCover);
     document.querySelectorAll(".track-card-cover").forEach((image) => {
       if (coverUrl) image.src = coverUrl;
@@ -115,6 +115,8 @@
         bgAudio.load();
       }
     }
+    // loadTrack's legacy metadata handler disables the skip buttons.
+    playlistPlayer?.sync();
   }
 
   function apply(site) {

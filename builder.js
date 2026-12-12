@@ -80,6 +80,7 @@
     const previousMusic=currentSite.music;
     const downloaded = await musicLibrary.importTrack(track,options);
     if (!accountReady || version!==sessionVersion) throw new DOMException('Аккаунт изменился.','AbortError');
+    if(currentSite.musicPlaylist?.length){playlistEditor?.add({...downloaded,cover:track.cover||""});return downloaded;}
     if(currentSite.music!==previousMusic)throw new Error('Трек скачан в библиотеку. Ты уже выбрал другую музыку; она осталась на странице.');
     currentSite.music = downloaded.url;
     currentSite.musicCover = track.cover || "";
@@ -93,14 +94,19 @@
   const playlistEditor=window.IwtxzMusicPlaylist?.createEditor({
     getTracks:()=>currentSite.musicPlaylist,
     getCurrent:()=>({url:currentSite.music,title:$("#musicTitle").value,cover:currentSite.musicCover}),
+    onUpload:input=>uploadFile(input,true),
     onChange(tracks){if(accountReady){currentSite.musicPlaylist=tracks;updatePreview();}},
     onMessage(message){if(accountReady)toast(message);}
   });
   const musicLibrary = window.IwtxzMusicLibrary?.create({ onAdd(track){if(accountReady)playlistEditor?.add(track);}, onSelect(track) {
     if (!accountReady) return;
+    if(currentSite.musicPlaylist?.length){playlistEditor?.add(track);return;}
     currentSite.music = track.url;
+    currentSite.musicCover=track.cover||"";
     $("#musicUrl").value = track.url;
     $("#musicTitle").value = track.title;
+    const coverField=document.querySelector('[data-asset-url="musicCover"]');
+    if(coverField)coverField.value=currentSite.musicCover;
     updatePreview(); toast("Трек выбран");
   } });
   let savedSnapshot = "";
@@ -802,11 +808,11 @@
   }
 
   const mimeByExtension = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", mp4: "video/mp4", webm: "video/webm", mp3: "audio/mpeg", ogg: "audio/ogg", wav: "audio/wav", m4a: "audio/mp4", woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf", otf: "font/otf" };
-  async function uploadFile(input) {
+  async function uploadFile(input,addToPlaylist=false) {
     if (!accountReady) return;
     const file = input.files?.[0];
     if (!file || !currentUser) return;
-    const key = input.dataset.upload;
+    const key = addToPlaylist?"music":input.dataset.upload;
     const version = sessionVersion;
     const extensionType = mimeByExtension[file.name.split(".").pop().toLowerCase()] || "";
     const type = key === "customFont" || (key === "music" && extensionType === "audio/mp4") ? extensionType : file.type || extensionType;
@@ -830,12 +836,24 @@
       status("#editorStatus", `Загружаем «${file.name}»…`);
       const result = await api(`/api/builder/assets/upload?kind=${key}&name=${encodeURIComponent(upload.name)}`, { method: "POST", headers: { "content-type": image && upload !== file ? upload.type : type }, body: upload, upload: true });
       if (version !== sessionVersion) return;
+      const newTitle=String(file.name.replace(/\.[^.]+$/, "")).trim().slice(0,80)||"Мой трек";
+      if(key==="music"&&(addToPlaylist||currentSite.musicPlaylist?.length)){
+        const added=playlistEditor?.add({url:result.url,title:newTitle,cover:""});
+        void musicLibrary?.remember(result.url,newTitle);
+        status("#editorStatus",added?"Файл добавлен в плейлист. Примени изменения к странице.":"Файл загружен в библиотеку.","ok");
+        return;
+      }
       currentSite[key] = result.url;
       const urlInput = document.querySelector(`[data-asset-url="${key}"]`);
       if (urlInput) urlInput.value = "";
       if (key === "background") $("#backgroundType").value = type.startsWith("video/") ? "video" : "image";
-      if (key === "music" && !$("#musicTitle").value) $("#musicTitle").value = file.name.replace(/\.[^.]+$/, "");
-      if (key === "music") void musicLibrary?.remember(result.url, $("#musicTitle").value || file.name.replace(/\.[^.]+$/, ""));
+      if (key === "music") {
+        $("#musicTitle").value = newTitle;
+        currentSite.musicCover="";
+        const coverField=document.querySelector('[data-asset-url="musicCover"]');
+        if(coverField)coverField.value="";
+        void musicLibrary?.remember(result.url,newTitle);
+      }
       if (key === "customFont") $("#font").value = "custom";
       document.querySelector(`[data-file-note="${key}"]`).textContent = `${file.name} · ${(upload.size / 1024 / 1024).toFixed(1)} МБ · ${upload !== file ? "сжато и загружено" : "загружено"}`;
       updatePreview();

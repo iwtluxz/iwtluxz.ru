@@ -251,6 +251,7 @@
     const corsChanged=ambient?.configure(site,site.music,isService);
     const sourceChanged=corsChanged||(audio.getAttribute("src")||"")!==(isService?"":site.music);
     byId("musicTitle").textContent = site.musicTitle;
+    byId("musicTitle").title=site.musicTitle;
     const cover = assetUrl(site.musicCover, "musicCover");
     byId("musicCover").hidden = !cover;
     player.classList.toggle("no-cover", !cover);
