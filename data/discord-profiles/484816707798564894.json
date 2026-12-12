@@ -24,7 +24,12 @@
   },
   "statusText": "ww basedgod life",
   "status": "idle",
-  "activity": null,
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "хочу ещё-юпи+fortuna812",
+    "state": "павловгей"
+  },
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1797117885751
+  "updatedAt": 1797118247725
 }
