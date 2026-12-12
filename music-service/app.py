@@ -52,6 +52,16 @@ class Library:
         self.pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
         self.lock = threading.RLock()
         self.auth_cache = {}
+        self.import_enabled = os.environ.get('MUSIC_PYTHON_IMPORT_DISABLED') != '1'
+        self.import_lock = None
+        if self.import_enabled and os.name == 'posix':
+            import fcntl
+            self.import_lock = (self.root / '.import-worker.lock').open('a+b')
+            try:
+                fcntl.flock(self.import_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                self.import_lock.close()
+                raise RuntimeError('Another music import worker holds the lock')
         with self.db() as db:
             db.executescript('''
               create table if not exists tracks(id text primary key, owner text not null, title text not null, url text not null, source text, duration real, bytes integer not null, created real not null, archived integer not null default 0);
@@ -59,7 +69,8 @@ class Library:
               create table if not exists jobs(id text primary key, owner text not null, source text not null, state text not null, error text, track_id text, created real not null);
               create index if not exists jobs_owner on jobs(owner, created);
             ''')
-            db.execute("update jobs set state='error',error='Сервер перезапустился. Добавь трек ещё раз.' where state in ('queued','downloading')")
+            if self.import_enabled:
+                db.execute("update jobs set state='error',error='Сервер перезапустился. Добавь трек ещё раз.' where state in ('queued','downloading')")
 
     @contextmanager
     def db(self):
@@ -99,6 +110,7 @@ class Library:
         return {'tracks': tracks, 'jobs': jobs}
 
     def enqueue(self, owner, value):
+        if not self.import_enabled: raise ApiError(503, 'Импорт передан другому сервису.')
         source = music_source(value)
         with self.lock, self.db() as db:
             db.execute('BEGIN IMMEDIATE')

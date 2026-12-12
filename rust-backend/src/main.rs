@@ -27,6 +27,7 @@ const MAX_AUTH_CACHE: usize = 1000;
 struct App {
     db: SqlitePool,
     writes: bool,
+    importer: Option<imports::Importer>,
     media: PathBuf,
     supabase: String,
     public_key: String,
@@ -80,6 +81,7 @@ fn app_router(state: Shared) -> Router {
         .route("/v1/library", get(library))
         .route("/v1/remember", post(remember))
         .route("/v1/remove", post(remove))
+        .route("/v1/import", post(imports::enqueue))
         .route("/media/{file}", get(media))
         .fallback(|| async { ApiError(StatusCode::NOT_FOUND, "Адрес не найден.") })
         .layer(middleware::from_fn_with_state(state.clone(), cors))
@@ -202,6 +204,7 @@ async fn library(State(state): State<Shared>, headers: HeaderMap) -> Result<Json
     Ok(Json(json!({"tracks": tracks.map_err(db_error)?, "jobs": jobs.map_err(db_error)?})))
 }
 
+mod imports;
 mod mutations;
 use mutations::{remember, remove};
 
@@ -279,13 +282,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db = connect_db(&root.join("library.sqlite"), writes).await?;
     let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(12)).redirect(reqwest::redirect::Policy::none()).build()?;
-    let state = Arc::new(App { db, writes, media: root.join("media"), supabase, public_key, client, origins,
+    let importer = if env::var("MUSIC_RUST_IMPORT").as_deref() == Ok("1") {
+        if !writes { return Err("MUSIC_RUST_IMPORT requires MUSIC_RUST_WRITES=1".into()); }
+        Some(imports::Importer::open(&root)?)
+    } else { None };
+    let state = Arc::new(App { db, writes, importer, media: root.join("media"), supabase, public_key, client, origins,
         auth: Mutex::new(HashMap::new()), auth_slots: Semaphore::new(16), stream_slots: Arc::new(Semaphore::new(64)) });
     // Deliberately ignore the Python PORT variable. Sidecar must not take over 8787.
     let port: u16 = env::var("MUSIC_RUST_PORT").unwrap_or_else(|_| "8797".into()).parse()?;
     let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    tracing::info!(%addr, writes, "Rust music API ready");
+    if state.importer.is_some() {
+        imports::recover(&state.db).await?;
+        tokio::spawn(imports::worker(state.clone()));
+    }
+    tracing::info!(%addr, writes, import = state.importer.is_some(), "Rust music API ready");
     axum::serve(listener, app_router(state)).with_graceful_shutdown(async { let _ = tokio::signal::ctrl_c().await; }).await?;
     Ok(())
 }
@@ -339,7 +350,7 @@ mod tests {
         let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr=listener.local_addr().unwrap();
         let task=tokio::spawn(async move{axum::serve(listener,mock).await.unwrap()});
-        let state=Arc::new(App{db,writes:false,media:dir.path().to_path_buf(),supabase:format!("http://{addr}"),
+        let state=Arc::new(App{db,writes:false,importer:None,media:dir.path().to_path_buf(),supabase:format!("http://{addr}"),
             public_key:"fixture".into(),client:reqwest::Client::new(),origins:HashSet::from(["https://iwtxz.su".into()]),
             auth:Mutex::new(HashMap::new()),auth_slots:Semaphore::new(4),stream_slots:Arc::new(Semaphore::new(4))});
         let router=app_router(state);

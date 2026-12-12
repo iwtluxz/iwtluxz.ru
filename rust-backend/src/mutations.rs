@@ -17,7 +17,7 @@ fn valid_upload(base: &str, owner: &str, value: &str) -> bool {
 fn track_id(value: &str) -> bool {
     value.len() == 32 && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
-async fn payload(state: &App, req: Request) -> Result<(String, Value), ApiError> {
+pub(super) async fn payload(state: &App, req: Request) -> Result<(String, Value), ApiError> {
     if !state.writes {
         return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE,"Изменение библиотеки пока отключено."));
     }
