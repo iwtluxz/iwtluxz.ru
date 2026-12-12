@@ -28,3 +28,23 @@ body.is-loading .referral-diamonds { visibility: hidden; }
 .iwtxz-profile-views[data-views-style="eye"] .iwtxz-views-icon { display:block; }
 .iwtxz-profile-views[data-views-style="eye"] .iwtxz-views-label { display:none; }
 body.is-loading .iwtxz-profile-views,body:not(.is-entered):has(.entry-overlay:not([hidden])) .iwtxz-profile-views { visibility:hidden; }
+
+/* Entrance is opacity-only: saved coordinates are already final on frame one.
+   Original hover, custom effects and automatic text sizing remain intact. */
+body.iwtxz-layout-managed :is(#profile,main.panel) {
+  transform:none !important;
+  transition-property:opacity !important;
+}
+body.iwtxz-layout-managed.is-entered main.panel :is(.identity,.socials,.controls,.social-link) {
+  animation-name:iwtxz-layout-entry-fade;
+}
+body.iwtxz-layout-managed.is-entered main.panel .tagline-box {
+  animation-name:iwtxz-layout-entry-fade,box-breathe;
+}
+@keyframes iwtxz-layout-entry-fade { from {opacity:0;} to {opacity:1;} }
+body.is-loading.iwtxz-layout-managed :is(#profile,.music-player,.service-player,.music-volume) {
+  visibility:hidden !important;
+}
+@media (prefers-reduced-motion:reduce) {
+  body.iwtxz-layout-managed.is-entered main.panel :is(.identity,.socials,.controls,.social-link,.tagline-box) { animation-name:none; }
+}

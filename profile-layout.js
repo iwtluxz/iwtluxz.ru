@@ -60,7 +60,7 @@
     const preview=window.parent!==window&&new URLSearchParams(location.search).get('preview')==='1';
     const nodes=new Map(),originals=new Map(),badgePositions=new Map(),initialTitle=document.title||'iwtxz';
     let site={},positions={},modelVersion=1,editing=false,selected='',drag=null,raf=0,timer=0,grid=normalizeGrid(),gridNode=null,guidesNode=null,overflow=false,layoutHeight=0,badgeHeight=0,spacer=null;
-    let discordLayout=null,discordMotion=null;
+    let discordLayout=null,discordMotion=null,preparing=false,entryPrepared=false;
     const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
     let phrases=[],phrase=0,character=0,deleting=false,paused=false,typeKey='',baseTitle=initialTitle,disposed=false;
     const post=data=>{if(preview)window.parent.postMessage(data,location.origin);};
@@ -92,7 +92,7 @@
       const next=discordGeometry(node),previous=discordLayout;
       if(!next.width||!next.height){resetDiscordMotion();return;}
       discordLayout={node,left:next.left,top:next.top};
-      if(!previous||previous.node!==node||editing||motionPreference.matches||document.hidden||!document.body.classList.contains('is-entered')){
+      if(preparing||!previous||previous.node!==node||editing||motionPreference.matches||document.hidden||!document.body.classList.contains('is-entered')){
         discordMotion?.cancel();discordMotion=null;return;
       }
       // Identical destination: let an in-flight animation finish.
@@ -160,7 +160,7 @@
       for(const player of players){
         if(player.hidden)continue;
         const style=getComputedStyle(player),rect=player.getBoundingClientRect();
-        if(style.display==='none'||style.visibility==='hidden'||!rect.width||!rect.height||rect.bottom+scroll<0||rect.top+scroll>innerHeight)continue;
+        if(style.display==='none'||(!preparing&&style.visibility==='hidden')||!rect.width||!rect.height||rect.bottom+scroll<0||rect.top+scroll>innerHeight)continue;
         const overlaps=rect.left<box.right+14&&rect.right>box.left-14;
         const top=overlaps?rect.top+scroll-box.height-12:rect.top+scroll+(rect.height-box.height)/2;
         node.style.setProperty('--views-dock-top',Math.round(Math.max(8,Math.min(innerHeight-box.height-8,top)))+'px');
@@ -180,7 +180,7 @@
         const rect=key==='discord'?discordGeometry(node):node.getBoundingClientRect();
         if(!rect.width||!rect.height)continue;
         const style=getComputedStyle(node);
-        if(style.display==='none'||(style.visibility==='hidden'&&!profile?.contains(node)))continue;
+        if(style.display==='none'||(!preparing&&style.visibility==='hidden'&&!profile?.contains(node)))continue;
         if(key.startsWith('diamond:')){diamonds.push({node,bottom:rect.bottom+scroll});continue;}
         const point=positions[key];
         const order=modelVersion>=2&&point?(.5+point.y/80)*(overflow?layoutHeight:innerHeight):rect.top+scroll+rect.height/2;
@@ -190,11 +190,11 @@
       const active=editing?selected:'';
       blocks.sort((a,b)=>Number(a.key===active)-Number(b.key===active)||rank(a.key)-rank(b.key));
       const requiredHeight=Math.max(innerHeight,Math.ceil(blocks.reduce((sum,block)=>sum+block.rect.height+10,10)));
-      if(overflow&&layoutHeight!==requiredHeight){layoutHeight=requiredHeight;scheduleRender();return;}
+      if(overflow&&layoutHeight!==requiredHeight){layoutHeight=requiredHeight;scheduleRender();return false;}
       const resolved=resolveOverlaps(blocks,overflow?layoutHeight:innerHeight,overflow);
       if(!overflow&&resolved.bottom>innerHeight-8){
         overflow=true;layoutHeight=requiredHeight;document.body.classList.add('iwtxz-layout-overflow');
-        scheduleRender();return;
+        scheduleRender();return false;
       }
       for(const block of blocks){
         const target=resolved.positions.get(block.key),dx=target.left-block.rect.left,dy=target.top-block.rect.top;
@@ -211,6 +211,24 @@
       }
       settleDiscord();
       renderGrid();
+      return true;
+    }
+    function prepare(){
+      if(disposed)return;
+      preparing=true;
+      resetDiscordMotion();
+      try{
+        refreshNodes();
+        for(let pass=0;pass<4;pass++){
+          if(raf)cancelAnimationFrame(raf);
+          raf=0;
+          if(renderPositions())break;
+        }
+      }finally{
+        if(raf)cancelAnimationFrame(raf);
+        raf=0;
+        preparing=false;
+      }
     }
     function scheduleRender(){if(!disposed&&!raf)raf=requestAnimationFrame(renderPositions);}
     const resizeObserver=typeof ResizeObserver==='function'?new ResizeObserver(scheduleRender):null;
@@ -352,9 +370,19 @@
     addEventListener('resize',()=>{badgeHeight=0;if(overflow){overflow=false;document.body.classList.remove('iwtxz-layout-overflow');spacer?.remove();spacer=null;}scheduleRender();},{passive:true,signal:signal.signal});document.addEventListener('transitionend',event=>{if(event.target!==nodes.get('discord')&&!event.target?.classList?.contains('avatar-badge'))scheduleRender();},{capture:true,signal:signal.signal});document.addEventListener('animationend',scheduleRender,{capture:true,signal:signal.signal});document.addEventListener('load',scheduleRender,{capture:true,signal:signal.signal});
     document.fonts?.addEventListener?.('loadingdone',scheduleRender,{signal:signal.signal});document.fonts?.ready.then(scheduleRender);
     document.addEventListener('visibilitychange',runTyping,{signal:signal.signal});addEventListener('iwtxz-preview-visibility',event=>{paused=event.detail===false;runTyping();},{signal:signal.signal});reduced.addEventListener('change',runTyping,{signal:signal.signal});
-    const observer=new MutationObserver(scheduleRender);observer.observe(document.body,{attributes:true,attributeFilter:['class'],childList:true});observer.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+    // Mutation observers run before painting. Resolve the first visible frame
+    // synchronously, with animations disabled, rather than sliding into place.
+    function onLayoutMutation(){
+      const entered=document.body.classList.contains('is-entered');
+      const pending=document.documentElement?.classList?.contains('iwtxz-profile-pending');
+      if(!entered)entryPrepared=false;
+      if(entered&&!pending&&!document.body.classList.contains('is-loading')&&!entryPrepared){
+        entryPrepared=true;prepare();
+      }else scheduleRender();
+    }
+    const observer=new MutationObserver(onLayoutMutation);observer.observe(document.body,{attributes:true,attributeFilter:['class'],childList:true});observer.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
     function dispose(){
-      if(disposed)return;disposed=true;resetDiscordMotion();stopTyping();signal.abort();observer.disconnect();resizeObserver?.disconnect();cancelAnimationFrame(raf);stopDrag(false);document.body.classList.remove('iwtxz-layout-editing','iwtxz-layout-overflow');spacer?.remove();
+      if(disposed)return;disposed=true;document.body.classList.remove('iwtxz-layout-managed');resetDiscordMotion();stopTyping();signal.abort();observer.disconnect();resizeObserver?.disconnect();cancelAnimationFrame(raf);stopDrag(false);document.body.classList.remove('iwtxz-layout-editing','iwtxz-layout-overflow');spacer?.remove();
       for(const node of nodes.values()){const initial=originals.get(node);node.style.setProperty('translate',initial?.translate||'');node.classList.remove('iwtxz-layout-block','iwtxz-layout-draggable','is-layout-dragging','is-layout-selected');delete node.dataset.layoutBlock;delete node.dataset.layoutLabel;if(initial?.tabindex===null)node.removeAttribute('tabindex');else if(initial?.tabindex!==undefined)node.setAttribute('tabindex',initial.tabindex);}
       gridNode?.remove();guidesNode?.remove();document.title=`${baseTitle} | iwtxz`;
     }
@@ -366,8 +394,9 @@
       // A delayed editor echo must not replace coordinates during an active drag.
       if(!drag){positions=normalizePositions(site.objectPositions);modelVersion=Number(site.layoutVersion)>=2?2:1;}
       for(const element of document.querySelectorAll('.profile-description, main.panel .tagline, main.panel .tagline-text'))element.style.setProperty('font-size',`${clamp(site.descriptionSize,10,32,16)}px`);
+      document.body.classList.add('iwtxz-layout-managed');
       applyTypewriter();refreshNodes();
-    },setEditing,setGrid,align,reset(){positions={};modelVersion=2;renderPositions();publish();},dispose};
+    },prepare,setEditing,setGrid,align,reset(){positions={};modelVersion=2;renderPositions();publish();},dispose};
   }
   window.IwtxzProfileLayout=Object.freeze({create,normalizePositions,normalizeGrid,typewriterPhrases,keys});
 })();
