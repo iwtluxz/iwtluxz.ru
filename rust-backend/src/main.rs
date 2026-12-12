@@ -4,7 +4,7 @@ use axum::{
     http::{header, HeaderMap, HeaderValue, Method, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use serde::Serialize;
@@ -26,6 +26,7 @@ const MAX_AUTH_CACHE: usize = 1000;
 
 struct App {
     db: SqlitePool,
+    writes: bool,
     media: PathBuf,
     supabase: String,
     public_key: String,
@@ -55,10 +56,10 @@ fn upstream_error() -> ApiError {
     ApiError(StatusCode::SERVICE_UNAVAILABLE, "Сервис авторизации временно недоступен.")
 }
 
-async fn connect_db(path: &FsPath) -> Result<SqlitePool, sqlx::Error> {
+async fn connect_db(path: &FsPath, writes: bool) -> Result<SqlitePool, sqlx::Error> {
     let opts = SqliteConnectOptions::new()
         .filename(path)
-        .read_only(true)
+        .read_only(!writes)
         .create_if_missing(false)
         .busy_timeout(Duration::from_secs(5));
     let pool = SqlitePoolOptions::new()
@@ -77,6 +78,8 @@ fn app_router(state: Shared) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/v1/library", get(library))
+        .route("/v1/remember", post(remember))
+        .route("/v1/remove", post(remove))
         .route("/media/{file}", get(media))
         .fallback(|| async { ApiError(StatusCode::NOT_FOUND, "Адрес не найден.") })
         .layer(middleware::from_fn_with_state(state.clone(), cors))
@@ -117,7 +120,7 @@ async fn cors(State(state): State<Shared>, req: Request, next: Next) -> Response
         if let Some(origin) = origin { headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin); }
     }
     if options && (allowed || public_media) {
-        headers.insert(header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("GET, HEAD, OPTIONS"));
+        headers.insert(header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static(if state.writes { "GET, HEAD, POST, OPTIONS" } else { "GET, HEAD, OPTIONS" }));
         headers.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("Authorization, Content-Type, Range"));
         headers.insert(header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("600"));
     }
@@ -199,6 +202,9 @@ async fn library(State(state): State<Shared>, headers: HeaderMap) -> Result<Json
     Ok(Json(json!({"tracks": tracks.map_err(db_error)?, "jobs": jobs.map_err(db_error)?})))
 }
 
+mod mutations;
+use mutations::{remember, remove};
+
 fn byte_range(value: &str, total: u64) -> Option<(u64,u64)> {
     if total == 0 { return None; }
     let (a,b) = value.strip_prefix("bytes=")?.split_once('-')?;
@@ -269,16 +275,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if public_key.trim().is_empty() { return Err("Missing publishable key".into()); }
     let origins = env::var("MUSIC_ALLOWED_ORIGINS").unwrap_or_else(|_| DEFAULT_ORIGINS.into())
         .split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
-    let db = connect_db(&root.join("library.sqlite")).await?;
+    let writes = env::var("MUSIC_RUST_WRITES").as_deref() == Ok("1");
+    let db = connect_db(&root.join("library.sqlite"), writes).await?;
     let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(12)).redirect(reqwest::redirect::Policy::none()).build()?;
-    let state = Arc::new(App { db, media: root.join("media"), supabase, public_key, client, origins,
+    let state = Arc::new(App { db, writes, media: root.join("media"), supabase, public_key, client, origins,
         auth: Mutex::new(HashMap::new()), auth_slots: Semaphore::new(16), stream_slots: Arc::new(Semaphore::new(64)) });
     // Deliberately ignore the Python PORT variable. Sidecar must not take over 8787.
     let port: u16 = env::var("MUSIC_RUST_PORT").unwrap_or_else(|_| "8797".into()).parse()?;
     let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    tracing::info!(%addr, "read-only Rust music API ready");
+    tracing::info!(%addr, writes, "Rust music API ready");
     axum::serve(listener, app_router(state)).with_graceful_shutdown(async { let _ = tokio::signal::ctrl_c().await; }).await?;
     Ok(())
 }
@@ -318,7 +325,7 @@ mod tests {
             sqlx::query("INSERT INTO tracks VALUES(?,?,?,'https://example.test/a.mp3',NULL,NULL,20,1,?)")
                 .bind(id).bind(owner).bind(id).bind(archived).execute(&writable).await.unwrap();
         }
-        let db = connect_db(&db_path).await.unwrap();
+        let db = connect_db(&db_path, false).await.unwrap();
         assert!(sqlx::query("DELETE FROM tracks").execute(&db).await.is_err());
         let file_name="0123456789abcdef0123456789abcdef.mp3";
         tokio::fs::write(dir.path().join(file_name),b"01234567890123456789").await.unwrap();
@@ -332,7 +339,7 @@ mod tests {
         let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr=listener.local_addr().unwrap();
         let task=tokio::spawn(async move{axum::serve(listener,mock).await.unwrap()});
-        let state=Arc::new(App{db,media:dir.path().to_path_buf(),supabase:format!("http://{addr}"),
+        let state=Arc::new(App{db,writes:false,media:dir.path().to_path_buf(),supabase:format!("http://{addr}"),
             public_key:"fixture".into(),client:reqwest::Client::new(),origins:HashSet::from(["https://iwtxz.su".into()]),
             auth:Mutex::new(HashMap::new()),auth_slots:Semaphore::new(4),stream_slots:Arc::new(Semaphore::new(4))});
         let router=app_router(state);

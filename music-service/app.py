@@ -101,6 +101,7 @@ class Library:
     def enqueue(self, owner, value):
         source = music_source(value)
         with self.lock, self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
             existing = db.execute('select id from tracks where owner=? and source=? and archived=0', (owner, source)).fetchone()
             if existing: return {'trackId': existing['id'], 'ready': True}
             active = db.execute("select id from jobs where owner=? and state in ('queued','downloading')", (owner,)).fetchone()
@@ -127,6 +128,10 @@ class Library:
                 shutil.move(str(path), destination)
                 try:
                     with self.db() as db:
+                        db.execute('BEGIN IMMEDIATE')
+                        count, total = db.execute('select count(*),coalesce(sum(bytes),0) from tracks where owner=?', (owner,)).fetchone()
+                        if count >= 30 or total + size > 150*1024*1024:
+                            raise ApiError(409, 'Библиотека заполнена: максимум 30 треков или 150 МБ.')
                         db.execute('insert into tracks(id,owner,title,url,source,duration,bytes,created) values (?,?,?,?,?,?,?,?)', (track_id,owner,str(metadata.get('title') or 'Без названия')[:100],self.origin+'/media/'+track_id+'.mp3',source,metadata.get('duration'),size,time.time()))
                         db.execute("update jobs set state='ready',track_id=? where id=?", (track_id,job_id))
                 except Exception:
@@ -167,11 +172,14 @@ class Library:
         path=unquote(urlsplit(url).path)
         if '\\' in path or any(part in ('.','..') for part in path.split('/')): raise ApiError(400, 'Неверный адрес файла.')
         with self.lock, self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
             existing = db.execute('select id from tracks where owner=? and url=?', (owner,url)).fetchone()
             if existing:
                 db.execute('update tracks set archived=0 where owner=? and id=?', (owner,existing['id']))
                 return {'trackId': existing['id']}
-            if db.execute('select count(*) from tracks where owner=?', (owner,)).fetchone()[0]>=30: raise ApiError(409, 'В библиотеке уже 30 треков.')
+            count = db.execute('select count(*) from tracks where owner=?', (owner,)).fetchone()[0]
+            pending = db.execute("select count(*) from jobs where owner=? and state in ('queued','downloading')", (owner,)).fetchone()[0]
+            if count + pending >= 30: raise ApiError(409, 'В библиотеке уже 30 треков или места зарезервированы загрузкой.')
             track_id = uuid.uuid4().hex
             db.execute('insert into tracks(id,owner,title,url,bytes,created) values (?,?,?,?,0,?)', (track_id,owner,str(data.get('title') or 'Мой трек')[:100],url,time.time()))
         return {'trackId':track_id}
