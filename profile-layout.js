@@ -39,7 +39,11 @@
         const candidate={left,top:y,right:left+w,bottom:y+h};
         if(placed.some(other=>{
           const occupied=other.rect;
-          return candidate.left<occupied.right+gap&&candidate.right>occupied.left-gap&&candidate.top<occupied.bottom+gap&&
+          const overlapsHorizontally=candidate.left<occupied.right+gap&&candidate.right>occupied.left-gap;
+          // A Discord card anchored below the socials must not jump above them
+          // when a live presence update changes its measured height.
+          if(block.key==='discord'&&other.block.key==='socials'&&block.order>=other.block.order&&overlapsHorizontally&&candidate.top<occupied.bottom+gap)return true;
+          return overlapsHorizontally&&candidate.top<occupied.bottom+gap&&
             (block.order===other.block.order||candidate.bottom>occupied.top-gap);
         }))continue;
         const overflow=Math.max(0,candidate.bottom-(height-gap));

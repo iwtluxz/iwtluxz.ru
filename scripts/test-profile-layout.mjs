@@ -302,3 +302,21 @@ test('each Diamond is draggable in the block editor and saves its own position',
   assert.equal(second.node.dataset.layoutBlock,`diamond:${other}`);
   layout.dispose();
 });
+
+
+test('Discord collision resolution never flips a card above its socials when anchored below them',()=>{
+  const helper=source.slice(source.indexOf('  function resolveOverlaps('),source.indexOf('  function create(){'));
+  const resolve=vm.runInNewContext(helper+';resolveOverlaps');
+  const blocks=[
+    {key:'name',order:200,rect:{left:300,top:150,width:200,height:100}},
+    {key:'socials',order:110,rect:{left:300,top:100,width:200,height:20}},
+    {key:'discord',order:145,rect:{left:300,top:125,width:200,height:40}}
+  ];
+  for(const height of [40,60,44]){
+    blocks[2].rect.height=height;
+    const result=resolve(blocks,600,false).positions;
+    assert.ok(result.get('discord').top>=result.get('socials').bottom+10);
+  }
+  const above=[{key:'socials',order:330,rect:{left:300,top:320,width:200,height:20}},{key:'discord',order:250,rect:{left:300,top:230,width:200,height:40}}];
+  assert.equal(resolve(above,600,false).positions.get('discord').top,230);
+});
