@@ -71,7 +71,7 @@ test("profile effects migration preserves old data, round-trips features, valida
       assert.deepEqual(after.rows, before.rows);
       const capabilities = await db.query("select public.builder_capabilities() as value");
       assert.equal(capabilities.rows[0].value.profileEffects, true);
-      assert.equal(capabilities.rows[0].value.profileSettingsVersion, 3);
+      assert.equal(capabilities.rows[0].value.profileSettingsVersion, 7);
     });
 
     const settings = { id: "alice", owner: "alice", nickname: "Animated Alice", nicknameAnimation: "shimmer", avatarDecoration: "sakura", youtube: "https://youtube.com/@alice", github: "https://github.com/alice", vk: "https://vk.com/alice", website: "https://example.com", profileBadges: ["moon"] };
