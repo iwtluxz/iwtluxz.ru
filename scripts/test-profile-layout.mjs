@@ -270,17 +270,37 @@ test('the editor does not clear a public badge before its referral dashboard loa
   const referralSource=await readFile(new URL('../referral-init.js',import.meta.url),'utf8');
   const messages=[],node=()=>({style:{},classList:{toggle(){}},append(){},replaceChildren(){},setAttribute(){},addEventListener(){}});
   const content=node(),frame={contentWindow:{postMessage:data=>messages.push(data)}};
-  const window={IwtxzBackend:{request:async()=>({code:'a'.repeat(32),invites:[],badges:[]})}};
+  let requests=0;
+  const window={IwtxzBackend:{request:async()=>{requests+=1;return {code:'a'.repeat(32),invites:[],badges:[]};}}};
   const document={getElementById:id=>id==='referralContent'?content:id==='previewFrame'?frame:null,createElement:node};
   vm.runInNewContext(referralSource,{window,document,location:{origin:'https://iwtxz.su'},Promise,Map});
   window.IwtxzReferralPanel.preview();
   assert.equal(messages.length,0);
   assert.equal(await window.IwtxzReferralPanel.open(),true);
   assert.equal(messages.length,1);
+  assert.equal(await window.IwtxzReferralPanel.open(),true);
+  assert.equal(requests,1);
   window.IwtxzReferralPanel.preview();
   assert.equal(messages.length,2);
   window.IwtxzReferralPanel.reset();
   assert.equal(messages.length,3);
+});
+
+test('the referral panel shows cached data when the dashboard request is unavailable',async()=>{
+  const referralSource=await readFile(new URL('../referral-init.js',import.meta.url),'utf8');
+  const node=()=>({style:{},classList:{toggle(){}},append(){},replaceChildren(){},setAttribute(){},addEventListener(){}});
+  const content=node(),frame={contentWindow:{postMessage(){}}};
+  const key='iwtxz-referral-dashboard-v1';
+  const cached={savedAt:Date.now(),data:{code:'b'.repeat(32),invites:[],badges:[]}};
+  const values=new Map([[key,JSON.stringify(cached)]]);
+  const sessionStorage={getItem:name=>values.get(name)||null,setItem:(name,value)=>values.set(name,value),removeItem:name=>values.delete(name)};
+  let requests=0;
+  const window={sessionStorage,IwtxzBackend:{request:async()=>{requests+=1;throw new Error('offline');}}};
+  const document={getElementById:id=>id==='referralContent'?content:id==='previewFrame'?frame:null,createElement:node};
+  vm.runInNewContext(referralSource,{window,document,location:{origin:'https://iwtxz.su'},Promise,Map});
+  assert.equal(await window.IwtxzReferralPanel.open(),true);
+  assert.equal(requests,1);
+  assert.equal(await window.IwtxzReferralPanel.ensure(),true);
 });
 
 test('each Diamond is draggable in the block editor and saves its own position',()=>{

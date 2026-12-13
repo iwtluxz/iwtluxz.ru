@@ -10,7 +10,7 @@
     "test:profile-routes": "node --test scripts/test-profile-links.mjs scripts/test-profile-routes.mjs",
     "test:backend-client": "node --test scripts/test-backend-client.mjs scripts/test-auth-sdk.mjs scripts/test-auth-extensions.mjs scripts/test-account-login.mjs scripts/test-account-auth-sql.mjs",
     "test:builder": "node --test scripts/test-builder.mjs scripts/test-builder-ui.mjs",
-    "test:features": "node --test scripts/test-profile-features.mjs scripts/test-profile-settings-sql.mjs"
+    "test:features": "node --test scripts/test-profile-features.mjs scripts/test-profile-settings-sql.mjs scripts/test-profile-layout.mjs"
   },
   "engines": {
     "node": ">=20"

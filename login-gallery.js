@@ -18,25 +18,37 @@
     video.className = "gallery-cover-video";
     video.muted = true;
     video.playsInline = true;
-    video.preload = "auto";
+    video.autoplay = true;
+    video.loop = true;
+    video.preload = "none";
     video.src = cover.dataset.video;
     cover.prepend(video);
+    const playback = video.play();
+    playback?.catch?.(() => {});
   }
-  const videoObserver = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
+  function showImage(cover) {
+    const background = safeImage(cover.dataset.background);
+    if (!background || cover.dataset.backgroundLoaded === "true") return;
+    cover.style.backgroundImage = 'url("' + background.replace(/["\\]/g, "") + '")';
+    cover.dataset.backgroundLoaded = "true";
+  }
+  const mediaObserver = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
     for (const entry of entries) {
       const cover = entry.target;
       if (entry.isIntersecting) {
-        showVideo(cover);
+        if (cover.dataset.video) showVideo(cover);
+        else showImage(cover);
       } else {
         const video = cover.querySelector("video");
         if (video) {
+          video.pause();
           video.removeAttribute("src");
           video.load();
           video.remove();
         }
       }
     }
-  }, { rootMargin: "150px" }) : null;
+  }, { rootMargin: "180px" }) : null;
 
   function card(profile) {
     const link = document.createElement("a");
@@ -50,11 +62,13 @@
     const cover = document.createElement("span");
     cover.className = "gallery-cover";
     if (background && (profile.backgroundType === "video" || isVideo(background))) cover.dataset.video = background;
-    else if (background) cover.style.backgroundImage = `url("${background.replace(/["\\]/g, "")}")`;
+    else if (background) cover.dataset.background = background;
     const avatar = document.createElement("img");
     avatar.className = "gallery-avatar";
     avatar.alt = "";
     avatar.decoding = "async";
+    avatar.loading = "lazy";
+    avatar.fetchPriority = "low";
     avatar.src = safeImage(profile.avatar) || "img/tree.png";
     avatar.addEventListener("error", () => { avatar.src = "img/tree.png"; }, { once: true });
     const name = document.createElement("strong");
@@ -85,7 +99,7 @@
 
   async function load() {
     if (!window.IwtxzBackend?.isConfigured?.()) return;
-    const profiles = shuffle(await window.IwtxzBackend.listPublishedProfiles(60));
+    const profiles = shuffle(await window.IwtxzBackend.listPublishedProfiles(18));
     if (!profiles.length) return;
     // The wall is rotated, so add spare columns to cover the corners.
     const columnWidth = window.innerWidth < 700 ? 162 : 238;
@@ -109,9 +123,10 @@
         });
         track.append(group);
       }
-      track.querySelectorAll(".gallery-cover[data-video]").forEach(cover => {
-        if (videoObserver) videoObserver.observe(cover);
-        else showVideo(cover);
+      track.querySelectorAll(".gallery-cover[data-video], .gallery-cover[data-background]").forEach(cover => {
+        if (mediaObserver) mediaObserver.observe(cover);
+        else if (cover.dataset.video) showVideo(cover);
+        else showImage(cover);
       });
       track.style.setProperty("--gallery-seconds", `${Math.max(40, cards.length * 8) + r * 4}s`);
       track.style.setProperty("--i", String(r));
@@ -137,7 +152,11 @@
     applyMotion(next);
   });
 
-  const start = () => load().catch(error => console.warn("Галерея страниц недоступна:", error));
+  const start = () => {
+    const run = () => load().catch(error => console.warn("Галерея страниц недоступна:", error));
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 1600 });
+    else window.setTimeout(run, 250);
+  };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
   else start();
 })();
