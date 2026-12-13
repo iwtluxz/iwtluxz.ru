@@ -60,6 +60,7 @@ jobs:
           VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
         run: |
           set -Eeuo pipefail
+          test -n "$VPS_SSH_KEY_B64" || { echo "::error::Add the VPS_SSH_KEY_B64 repository secret"; exit 1; }
           install -m 700 -d "$HOME/.ssh"
           printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
           cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
