@@ -270,13 +270,16 @@ test('the editor does not clear a public badge before its referral dashboard loa
   const referralSource=await readFile(new URL('../referral-init.js',import.meta.url),'utf8');
   const messages=[],node=()=>({style:{},classList:{toggle(){}},append(){},replaceChildren(){},setAttribute(){},addEventListener(){}});
   const content=node(),frame={contentWindow:{postMessage:data=>messages.push(data)}};
-  const window={IwtxzBackend:{request:async()=>({code:'a'.repeat(32),invites:[],badges:[]})}};
+  let requests=0;
+  const window={IwtxzBackend:{request:async()=>{requests+=1;return {code:'a'.repeat(32),invites:[],badges:[]};}}};
   const document={getElementById:id=>id==='referralContent'?content:id==='previewFrame'?frame:null,createElement:node};
   vm.runInNewContext(referralSource,{window,document,location:{origin:'https://iwtxz.su'},Promise,Map});
   window.IwtxzReferralPanel.preview();
   assert.equal(messages.length,0);
   assert.equal(await window.IwtxzReferralPanel.open(),true);
   assert.equal(messages.length,1);
+  assert.equal(await window.IwtxzReferralPanel.open(),true);
+  assert.equal(requests,1);
   window.IwtxzReferralPanel.preview();
   assert.equal(messages.length,2);
   window.IwtxzReferralPanel.reset();
