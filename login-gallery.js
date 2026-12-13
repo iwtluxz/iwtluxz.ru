@@ -103,7 +103,7 @@
     if (!profiles.length) return;
     // The wall is rotated, so add spare columns to cover the corners.
     const columnWidth = window.innerWidth < 700 ? 162 : 238;
-    const rowCount = Math.min(12, Math.ceil(window.innerWidth / columnWidth) + 3);
+    const rowCount = Math.min(16, Math.ceil(window.innerWidth / columnWidth) + 3);
     for (let r = 0; r < rowCount; r += 1) {
       // Every column shows all profiles, shifted so neighbours differ.
       const shift = Math.floor((r * profiles.length) / rowCount);
