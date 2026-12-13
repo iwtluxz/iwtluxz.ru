@@ -15,7 +15,7 @@ on:
 
 permissions:
   contents: write
-  pages: write
+  actions: write
 
 concurrency:
   group: sync-discord-profiles-${{ github.ref }}
@@ -56,9 +56,9 @@ jobs:
           file_pattern: data/discord-profiles/*.json *.html img/discordimg.png img/avatar1.jpg img/avatar_shakzy.jpg img/discord-guild-badges
           disable_globbing: true
 
-      # Commits made with GITHUB_TOKEN do not trigger a Pages build themselves.
-      - name: Rebuild GitHub Pages after profile changes
+      # GITHUB_TOKEN commits do not trigger push workflows; dispatch the VPS deploy explicitly.
+      - name: Deploy updated site to VPS
         if: steps.commit.outputs.changes_detected == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq '.status'
+        run: gh workflow run deploy-site.yml --ref main
