@@ -5,6 +5,9 @@
   let generation = 0;
   let session = 0;
   let loaded = false;
+  let lastLoadedAt = 0;
+  const cacheKey = "iwtxz-referral-dashboard-v1";
+  const cacheTtl = 15 * 60 * 1000;
   let badges = [];
   let inviteCount = 0;
   const pending = new Map();
@@ -22,6 +25,24 @@
     node.textContent = text;
     node.classList.toggle("error", failed);
   };
+  function readCache() {
+    try {
+      const saved = JSON.parse(window.sessionStorage?.getItem(cacheKey) || "null");
+      if (!saved || !Number.isFinite(saved.savedAt) || Date.now() - saved.savedAt > cacheTtl || saved.savedAt > Date.now() + 60000) {
+        window.sessionStorage?.removeItem(cacheKey);
+        return null;
+      }
+      return saved.data || null;
+    } catch { return null; }
+  }
+  function writeCache(data) {
+    try { window.sessionStorage?.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), data })); }
+    catch { /* session storage may be unavailable */ }
+  }
+  function clearCache() {
+    try { window.sessionStorage?.removeItem(cacheKey); }
+    catch { /* session storage may be unavailable */ }
+  }
   function saveBadge(badge, changes) {
     const activeSession = session;
     const previous = pending.get(badge.id) || Promise.resolve();
@@ -86,8 +107,10 @@
     return card;
   }
 
-  function render(data) {
+  function render(data, persist = true) {
     if (!/^[a-f0-9]{32}$/.test(data?.code) || !Array.isArray(data.invites) || !Array.isArray(data.badges) || data.badges.length > 1 || data.badges.some(badge => typeof badge.background !== "boolean" || !Number.isSafeInteger(badge.earnedCount) || badge.earnedCount < 1 || !Number.isInteger(badge.level) || badge.level < 1 || badge.level > 4)) throw new Error("Сервер вернул неверные данные приглашений. Обнови настройки базы.");
+    if (persist) writeCache(data);
+    lastLoadedAt = Date.now();
     badges = data.badges;
     inviteCount = data.invites.length;
     loaded = true;
@@ -137,23 +160,37 @@
   }
 
   window.IwtxzReferralPanel = Object.freeze({
-    async open() {
+    async open(force = false) {
+      if (loaded && !force && Date.now() - lastLoadedAt < 60000) return true;
       const request = ++generation;
-      content.replaceChildren(element("p", "Загружаем реферальную систему…", "status"));
+      if (!loaded) {
+        const cached = readCache();
+        if (cached) {
+          try { render(cached, false); }
+          catch { clearCache(); loaded = false; }
+        }
+      }
+      if (!loaded) content.replaceChildren(element("p", "Загружаем реферальную систему…", "status"));
+      else content.append(element("p", "Обновляем данные…", "hint"));
       try {
         await Promise.allSettled([...pending.values()]);
         const data = await api("dashboard");
         if (request === generation) { render(data); return true; }
       } catch (error) {
-        if (request !== generation) return;
-        const status = element("p", error.message || "Не удалось загрузить реферальную систему.", "status error");
+        if (request !== generation) return false;
+        const status = element("p", loaded
+          ? "Не удалось обновить реферальную систему. Показана последняя сохранённая версия."
+          : (error.message || "Не удалось загрузить реферальную систему."),
+          "status error");
         status.setAttribute("role", "alert");
-        const retry = element("button", "Попробовать ещё раз", "button small");
+        const retry = element("button", loaded ? "Повторить обновление" : "Попробовать ещё раз", "button small");
         retry.type = "button";
-        retry.addEventListener("click", () => { void window.IwtxzReferralPanel.open(); });
-        content.replaceChildren(status, retry);
+        retry.addEventListener("click", () => { void window.IwtxzReferralPanel.open(true); });
+        if (loaded) content.append(status, retry);
+        else content.replaceChildren(status, retry);
+        return loaded;
       }
-      return false;
+      return loaded;
     },
     ensure() { return loaded ? Promise.resolve(true) : this.open(); },
     preview() { if (loaded) updatePreview(); },
@@ -168,6 +205,6 @@
       updatePreview();
       if (results.some(result => result.status === "rejected")) throw new Error("Не удалось сбросить положение некоторых значков Diamond.");
     },
-    reset() { generation += 1; session += 1; loaded = false; pending.clear(); badges = []; inviteCount = 0; updatePreview(); content.replaceChildren(); }
+    reset() { generation += 1; session += 1; loaded = false; lastLoadedAt = 0; clearCache(); pending.clear(); badges = []; inviteCount = 0; updatePreview(); content.replaceChildren(); }
   });
 })();
