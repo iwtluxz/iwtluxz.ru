@@ -75,5 +75,122 @@
 .iwtxz-pl-cover-reset{border:0;background:transparent;min-height:18px;padding:0 2px;color:#bbb;text-decoration:underline;font-size:9px}
 @media(max-width:420px){.iwtxz-pl-shared-cover{gap:7px;flex-wrap:wrap}.iwtxz-pl-shared-actions{flex:1 0 100%;justify-content:flex-end}.iwtxz-pl-shared-art .iwtxz-pl-art{width:36px;height:36px}}
 
-/* Keep the public player title optically aligned with the progress row. */
-.music-player .music-title{position:relative;top:8px}
+/* One shared public-player layout for every profile.
+   Matches the compact horizontal reference: cover, title/progress and controls. */
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact){
+  left:50%!important;
+  transform:translateX(-50%)!important;
+  width:min(640px,calc(100vw - 30px))!important;
+  grid-template-columns:36px minmax(0,1fr) 76px!important;
+  align-items:center!important;
+  gap:10px!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  bottom:max(20px,calc(env(safe-area-inset-bottom) + 16px))!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact).no-cover{
+  grid-template-columns:minmax(0,1fr) 76px!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-cover{
+  width:36px!important;
+  height:36px!important;
+  border-radius:8px!important;
+  object-fit:cover!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-main{
+  display:grid!important;
+  align-content:center!important;
+  gap:5px!important;
+  min-width:0!important;
+  min-height:36px!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-title{
+  position:static!important;
+  top:auto!important;
+  transform:none!important;
+  display:block!important;
+  margin:0!important;
+  padding:0!important;
+  font-size:11px!important;
+  font-weight:700!important;
+  line-height:1!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  overflow-wrap:normal!important;
+  text-overflow:ellipsis!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-progress-row{
+  grid-template-columns:auto minmax(0,1fr) auto!important;
+  align-items:center!important;
+  gap:6px!important;
+  margin-top:0!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-time{
+  font-size:8px!important;
+  font-weight:700!important;
+  line-height:1!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-seek{
+  height:16px!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-controls{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:0!important;
+  width:76px!important;
+  min-width:76px!important;
+  height:36px!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-skip{
+  display:grid!important;
+  place-items:center!important;
+  flex:none!important;
+  width:20px!important;
+  height:24px!important;
+  padding:2px!important;
+  color:#fff!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-toggle{
+  display:grid!important;
+  place-items:center!important;
+  flex:none!important;
+  width:24px!important;
+  height:28px!important;
+  padding:4px!important;
+  color:#fff!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-skip svg{
+  width:12px!important;
+  height:12px!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-toggle svg{
+  width:14px!important;
+  height:14px!important;
+}
+.music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-skip:disabled{
+  opacity:.76!important;
+}
+@media(max-width:640px){
+  .music-player:is(.iwtxz-player-classic,.iwtxz-player-compact){
+    width:calc(100vw - 30px)!important;
+  }
+}
+@media(max-width:380px){
+  .music-player:is(.iwtxz-player-classic,.iwtxz-player-compact){
+    grid-template-columns:36px minmax(0,1fr) 68px!important;
+    gap:7px!important;
+  }
+  .music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-controls{
+    width:68px!important;
+    min-width:68px!important;
+  }
+  .music-player:is(.iwtxz-player-classic,.iwtxz-player-compact) .music-skip{
+    width:18px!important;
+  }
+}
