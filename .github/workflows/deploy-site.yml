@@ -1,0 +1,97 @@
+name: Deploy site to VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iwtxz-site-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run project tests
+        run: |
+          npm run test:profile-routes
+          npm run test:backend-client
+          npm run test:builder
+          npm run test:features
+
+      - name: Refresh asset versions
+        run: npm run version:assets
+
+      - name: Generate published profile routes
+        run: npm run sync:profile-routes
+
+      - name: Build static website
+        run: |
+          npm run build
+          test -s dist/index.html
+          test -s dist/profile.html
+          test -s dist/404.html
+          test -s dist/backend-config.js
+
+      - name: Package website
+        run: tar -C dist -czf "$RUNNER_TEMP/iwtxz-site.tar.gz" .
+
+      - name: Configure verified SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VPS_SSH_KEY" > "$HOME/.ssh/id_ed25519"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts"
+          ssh-keygen -y -f "$HOME/.ssh/id_ed25519" >/dev/null
+          ssh-keygen -lf "$HOME/.ssh/known_hosts" -E sha256 |
+            grep -F 'SHA256:40WnHW+8qMCX9JWygLwLxLUPcTiO4fPkIJPoRDeUNMo'
+
+      - name: Upload release to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -Eeuo pipefail
+          scp -i "$HOME/.ssh/id_ed25519" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "$RUNNER_TEMP/iwtxz-site.tar.gz" \
+            "${VPS_USER}@${VPS_HOST}:/home/deploy/incoming/iwtxz-site-${GITHUB_SHA}.tar.gz"
+
+      - name: Activate release and verify production
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -Eeuo pipefail
+          ssh -i "$HOME/.ssh/id_ed25519" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "${VPS_USER}@${VPS_HOST}" \
+            "sudo -n /usr/local/sbin/iwtxz-site-deploy ${GITHUB_SHA}"
