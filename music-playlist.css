@@ -76,4 +76,4 @@
 @media(max-width:420px){.iwtxz-pl-shared-cover{gap:7px;flex-wrap:wrap}.iwtxz-pl-shared-actions{flex:1 0 100%;justify-content:flex-end}.iwtxz-pl-shared-art .iwtxz-pl-art{width:36px;height:36px}}
 
 /* Keep the public player title optically aligned with the progress row. */
-.music-player.iwtxz-player-classic .music-title{position:relative;top:8px}
+.music-player .music-title{position:relative;top:8px}
