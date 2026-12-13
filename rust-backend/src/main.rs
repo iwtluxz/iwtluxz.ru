@@ -28,6 +28,7 @@ struct App {
     db: SqlitePool,
     writes: bool,
     importer: Option<imports::Importer>,
+    catalog: Arc<catalog::Catalog>,
     media: PathBuf,
     supabase: String,
     public_key: String,
@@ -82,6 +83,7 @@ fn app_router(state: Shared) -> Router {
         .route("/v1/remember", post(remember))
         .route("/v1/remove", post(remove))
         .route("/v1/import", post(imports::enqueue))
+        .route("/v1/catalog/search", get(catalog::search))
         .route("/media/{file}", get(media))
         .fallback(|| async { ApiError(StatusCode::NOT_FOUND, "Адрес не найден.") })
         .layer(middleware::from_fn_with_state(state.clone(), cors))
@@ -204,6 +206,7 @@ async fn library(State(state): State<Shared>, headers: HeaderMap) -> Result<Json
     Ok(Json(json!({"tracks": tracks.map_err(db_error)?, "jobs": jobs.map_err(db_error)?})))
 }
 
+mod catalog;
 mod imports;
 mod mutations;
 use mutations::{remember, remove};
@@ -286,7 +289,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if !writes { return Err("MUSIC_RUST_IMPORT requires MUSIC_RUST_WRITES=1".into()); }
         Some(imports::Importer::open(&root)?)
     } else { None };
-    let state = Arc::new(App { db, writes, importer, media: root.join("media"), supabase, public_key, client, origins,
+    let catalog = Arc::new(catalog::Catalog::new()?);
+    let state = Arc::new(App { db, writes, importer, catalog, media: root.join("media"), supabase, public_key, client, origins,
         auth: Mutex::new(HashMap::new()), auth_slots: Semaphore::new(16), stream_slots: Arc::new(Semaphore::new(64)) });
     // Deliberately ignore the Python PORT variable. Sidecar must not take over 8787.
     let port: u16 = env::var("MUSIC_RUST_PORT").unwrap_or_else(|_| "8797".into()).parse()?;
@@ -350,7 +354,7 @@ mod tests {
         let listener=tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr=listener.local_addr().unwrap();
         let task=tokio::spawn(async move{axum::serve(listener,mock).await.unwrap()});
-        let state=Arc::new(App{db,writes:false,importer:None,media:dir.path().to_path_buf(),supabase:format!("http://{addr}"),
+        let state=Arc::new(App{db,writes:false,importer:None,catalog:Arc::new(catalog::Catalog::new().unwrap()),media:dir.path().to_path_buf(),supabase:format!("http://{addr}"),
             public_key:"fixture".into(),client:reqwest::Client::new(),origins:HashSet::from(["https://iwtxz.su".into()]),
             auth:Mutex::new(HashMap::new()),auth_slots:Semaphore::new(4),stream_slots:Arc::new(Semaphore::new(4))});
         let router=app_router(state);
