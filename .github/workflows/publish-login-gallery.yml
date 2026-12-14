@@ -91,8 +91,9 @@ jobs:
           '''
           compile(remote, "remote_release.py", "exec")
           args = ["ssh", "-i", os.path.expanduser("~/.ssh/id_ed25519"), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=20", "-o", "ServerAliveCountMax=6", os.environ["VPS_USER"]+"@"+os.environ["VPS_HOST"]]
-          subprocess.run(args + ["python3 -c "+shlex.quote(remote)+" "+shlex.quote(os.environ["GITHUB_SHA"])], input=json.dumps({name:pathlib.Path(name).read_text() for name in ["profile.js","profile-features.css","login-gallery.js"]}).encode(), check=True)
-          subprocess.run(args + ["test \"$(readlink -f /var/www/iwtxz-site/current)\" = /var/www/iwtxz-site/releases/e9e6f5172cc1eb416900fb9cdd351d34f036f572-20261214T160159Z && sudo -n /usr/local/sbin/iwtxz-site-deploy "+shlex.quote(os.environ["GITHUB_SHA"])], check=True)
+          sha = shlex.quote(os.environ["GITHUB_SHA"])
+          command = "python3 -c "+shlex.quote(remote)+" "+sha+" && test \"$(readlink -f /var/www/iwtxz-site/current)\" = /var/www/iwtxz-site/releases/e9e6f5172cc1eb416900fb9cdd351d34f036f572-20261214T160159Z && sudo -n /usr/local/sbin/iwtxz-site-deploy "+sha
+          subprocess.run(args + [command], input=json.dumps({name:pathlib.Path(name).read_text() for name in ["profile.js","profile-features.css","login-gallery.js"]}).encode(), check=True)
           PY
           for asset in profile.js profile-features.css login-gallery.js; do
             curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "https://iwtxz.su/$asset?hotfix=$GITHUB_SHA" -o "$RUNNER_TEMP/live-asset"
