@@ -1,0 +1,54 @@
+name: Publish cabinet CSS hotfix
+on:
+  push:
+    branches:
+      - editor/consistent-layout-uid
+    paths:
+      - .github/workflows/publish-cabinet-css.yml
+      - winter-cabinet.css
+permissions:
+  contents: read
+concurrency:
+  group: iwtxz-cabinet-css
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish only cabinet stylesheet
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          test -s winter-cabinet.css
+          ssh -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "${VPS_USER}@${VPS_HOST}" '
+            set -eu
+            release=$(readlink -f /var/www/iwtxz-site/current)
+            test "$release" = /var/www/iwtxz-site/releases/757af14-postgres-final
+            target="$release/winter-cabinet.css"
+            test -f "$target" && test ! -L "$target"
+            test -w "$release" && test -w "$target" || { echo "Deploy account cannot modify current static release"; exit 1; }
+            tmp=$(mktemp "$release/.cabinet-css.XXXXXX")
+            trap "rm -f -- \"$tmp\"" EXIT
+            cat > "$tmp"
+            test -s "$tmp"
+            grep -q "Restore pre-migration monochrome controls" "$tmp"
+            cp -p "$target" "$target.before-monochrome"
+            chmod --reference="$target" "$tmp"
+            mv -f "$tmp" "$target"
+            echo "Cabinet stylesheet replaced"
+          ' < winter-cabinet.css
+          curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "https://iwtxz.su/winter-cabinet.css?hotfix=$GITHUB_SHA" -o "$RUNNER_TEMP/live.css"
+          cmp winter-cabinet.css "$RUNNER_TEMP/live.css"
+          echo "Public stylesheet matches committed stylesheet"
