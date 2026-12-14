@@ -18,6 +18,8 @@
   const overlay = byId("entryOverlay");
   const entryButton = byId("entryButton");
   const pageMessage = byId("pageMessage");
+  pageMessage.hidden = true;
+  pageMessage.textContent = "";
   let currentSite = null;
   const playlistPlayer=window.IwtxzMusicPlaylist?.createPlayback({root:player,audio,
     canPlay:()=>Boolean(currentSite)&&entered&&!previewSuspended,
@@ -297,6 +299,36 @@
     }
   }
 
+  function prepareInitialMedia(site) {
+    const pending = [];
+    function waitForImage(img) {
+      if (!img || !img.getAttribute("src") || img.hidden) return;
+      if (typeof img.decode === "function") pending.push(img.decode().catch(() => {}));
+      else if (!img.complete) pending.push(new Promise(resolve => {
+        img.addEventListener("load", resolve, {once:true});
+        img.addEventListener("error", resolve, {once:true});
+      }));
+    }
+    waitForImage(byId("profileAvatar"));
+    waitForImage(byId("musicCover"));
+    const url = assetUrl(site.background, "background");
+    if (url && site.backgroundType === "video") {
+      if (backgroundVideo.readyState < 2 && !backgroundVideo.error) {
+        pending.push(new Promise(resolve => {
+          backgroundVideo.addEventListener("loadeddata", resolve, {once:true});
+          backgroundVideo.addEventListener("error", resolve, {once:true});
+          backgroundVideo.preload = "auto";
+        }));
+      }
+    } else if (url) {
+      const img = new Image();
+      img.src = url;
+      waitForImage(img);
+    }
+    if (document.fonts?.status === "loading") pending.push(document.fonts.ready);
+    return Promise.allSettled(pending);
+  }
+
   function applySite(input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) return;
     const site = {
@@ -386,8 +418,15 @@
     };
     if(firstRender){
       const ready=customization?.prepareInitialLayout?.();
-      if(ready)void ready.then(finishInitialRender,finishInitialRender);
-      else finishInitialRender();
+      if (isPreview) {
+        if (ready) void ready.then(finishInitialRender,finishInitialRender);
+        else finishInitialRender();
+      } else {
+        let timer;
+        const deadline = new Promise(resolve => {timer = setTimeout(resolve, 4000);});
+        void Promise.race([Promise.allSettled([ready, prepareInitialMedia(site)]), deadline])
+          .finally(() => clearTimeout(timer)).then(finishInitialRender, finishInitialRender);
+      }
     }
     syncAudio();
   }
@@ -465,6 +504,8 @@
     const selectedUsername = params.get("u") || generatedUsername || routeUsername || "";
     const username = /^[a-z0-9][a-z0-9_-]{2,31}$/i.test(selectedUsername) ? selectedUsername.toLowerCase() : "";
     if (!username) {
+      document.body.classList.remove("is-loading");
+      pageMessage.hidden = false;
       pageMessage.textContent = "Профиль не выбран. Открой свою страницу из личного кабинета.";
       return;
     }
@@ -487,6 +528,8 @@
         applySite(data.site);
       })
       .catch((error) => {
+        document.body.classList.remove("is-loading");
+        pageMessage.hidden = false;
         pageMessage.textContent = error.message || "Не удалось загрузить страницу.";
         const retry=document.createElement('button');retry.type='button';retry.className='profile-retry';retry.textContent='Повторить загрузку';
         retry.addEventListener('click',()=>{const fresh=new URL(location.href);fresh.searchParams.set('_reload',Date.now());location.replace(fresh.href);});
