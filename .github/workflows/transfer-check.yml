@@ -19,13 +19,20 @@ jobs:
           import os, subprocess, sys
           from urllib.parse import urlsplit,unquote
           try:
-              u=urlsplit(os.environ['SOURCE_URI'].strip())
-              assert u.scheme in ('postgresql','postgres')
-              assert u.hostname.endswith('.pooler.supabase.com') or u.hostname=='db.hxgboekmqvhpuotddart.supabase.co'
-              assert u.port in (None,5432,6543)
-              password=os.environ['SOURCE_PASSWORD'] or unquote(u.password or '')
-              assert password and password!='[YOUR-PASSWORD]'
-              env=dict(PGHOST=u.hostname,PGPORT=str(u.port or 5432),PGDATABASE='postgres',PGUSER=unquote(u.username),PGPASSWORD=password,PGSSLMODE='require',PGCONNECT_TIMEOUT='15',PATH=os.environ['PATH'])
+              uri=os.environ['SOURCE_URI'].strip().strip('"').strip("'")
+              if 'postgres' not in uri or '://' not in uri or '@' not in uri:
+                  sys.exit('Expected PostgreSQL URI, not a password or project URL')
+              credentials,server=uri.split('://',1)[1].rsplit('@',1)
+              username,_,raw=credentials.partition(':')
+              u=urlsplit('postgres://'+server)
+              if not (u.hostname.endswith('.pooler.supabase.com') or u.hostname=='db.hxgboekmqvhpuotddart.supabase.co'):
+                  sys.exit('Use Session pooler hostname')
+              if u.port not in (None,5432,6543): sys.exit('Check pooler port')
+              password=os.environ['SOURCE_PASSWORD'] or unquote(raw)
+              if not password or password in ('[YOUR-PASSWORD]','[YOUR-DATABASE-PASSWORD]','YOUR-PASSWORD'):
+                  sys.exit('Missing database password. Set SUPABASE_DB_PASSWORD.')
+              if password.startswith('[') and password.endswith(']'):sys.exit('Remove square brackets around the password or set SUPABASE_DB_PASSWORD')
+              env=dict(PGHOST=u.hostname,PGPORT=str(u.port or 5432),PGDATABASE='postgres',PGUSER=unquote(username),PGPASSWORD=password,PGSSLMODE='require',PGCONNECT_TIMEOUT='15',PATH=os.environ['PATH'])
           except Exception:
               sys.exit('Check SUPABASE_DB_URL format and password placeholder')
           sql="""begin read only;
@@ -42,6 +49,7 @@ jobs:
           print(p.stdout)
           PY
       - name: Configure verified SSH
+        if: always()
         env:
           VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
         run: |
