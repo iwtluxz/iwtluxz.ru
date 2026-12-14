@@ -1046,5 +1046,10 @@
     });
   }
 
-  window.IwtxzBackend = Object.freeze({ isConfigured, request, getPublishedProfile, listPublishedProfiles, recordProfileView, recordProfileVisit, listProfileLeaderboard, getAccountLevel, getReferralBadges, searchSteamGames });
+  async function supportsBadgeColors(){
+    const result=await getPublicClient().rpc('builder_capabilities');
+    return result.data?.profileBadgeColors===true;
+  }
+
+  window.IwtxzBackend = Object.freeze({ supportsBadgeColors, isConfigured, request, getPublishedProfile, listPublishedProfiles, recordProfileView, recordProfileVisit, listProfileLeaderboard, getAccountLevel, getReferralBadges, searchSteamGames });
 })();

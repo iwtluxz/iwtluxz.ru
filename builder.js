@@ -657,6 +657,13 @@
     sessionVersion += 1;
     const version = sessionVersion;
     currentUser = user;
+    if(window.IwtxzBackend?.supportsBadgeColors){
+      const pickers=all('[data-badge-color]');
+      pickers.forEach(el=>{el.hidden=true;});
+      void window.IwtxzBackend.supportsBadgeColors().then(enabled=>{
+        if(version===sessionVersion)pickers.forEach(el=>{el.hidden=!enabled;});
+      }).catch(()=>{ /* Keep the standard badge controls available offline. */ });
+    }
     authUi?.recordLogin();
     void authUi?.setAccount(user);
     accountReady = false;

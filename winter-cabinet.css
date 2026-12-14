@@ -192,3 +192,6 @@ body:not(.auth-locked) .badge-choice input[type=color] {position:absolute;top:50
 body:not(.auth-locked) .settings-nav #previewJump {background:#d6e8ff;color:#122030;font:600 13px/1.35 system-ui,sans-serif;border-radius:12px}
 body:not(.auth-locked) .profile-tabs {grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(min-width:1560px){body:not(.auth-locked) .profile-tabs {grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.badge-choice input[type=color][hidden] {display:none!important}
+body:not(.auth-locked) .badge-choice:has(input[type=color][hidden]) label {padding-right:10px}

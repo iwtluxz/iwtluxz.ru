@@ -91,10 +91,15 @@ export async function copy(source,target,folder,publicOrigin,download=fetch){
 }
 
 async function run(){
-  const url=new URL(process.env.SUPABASE_DB_URL);
+  const raw=process.env.SUPABASE_DB_URL.trim();
+  const split=raw.lastIndexOf('@');
+  if(split<0 || !/^postgres(ql)?:\/\//.test(raw))throw Error('Use Session pooler URI');
+  const account=raw.slice(raw.indexOf('://')+3,split);
+  const [user,...password]=account.split(':');
+  const url=new URL('postgres://'+raw.slice(split+1));
   if(!url.hostname.endsWith('.pooler.supabase.com')&&url.hostname!=='db.hxgboekmqvhpuotddart.supabase.co')throw Error('Invalid source host');
-  const source=new pg.Client({host:url.hostname,port:Number(url.port||5432),user:decodeURIComponent(url.username),
-    password:process.env.SUPABASE_DB_PASSWORD||decodeURIComponent(url.password),database:'postgres',ssl:{rejectUnauthorized:true}});
+  const source=new pg.Client({host:url.hostname,port:Number(url.port||5432),user:decodeURIComponent(user),
+    password:process.env.SUPABASE_DB_PASSWORD||decodeURIComponent(password.join(':')),database:'postgres',ssl:{rejectUnauthorized:true}});
   const target=new pg.Client({connectionString:process.env.TARGET_DATABASE_URL});
   if(!['127.0.0.1','localhost','::1'].includes(target.host)||target.database!=='iwtxz_stage')throw Error('Expected local iwtxz_stage');
   target.exec=sql=>target.query(sql);
