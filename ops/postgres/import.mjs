@@ -35,6 +35,7 @@ export async function copy(source,target,folder,publicOrigin,download=fetch){
   if(known.some(({name})=>!tables.includes(name)&&name!=='private.profile_login_attempts'))throw Error('Review extra application tables before import');
   if((await source.query("select id from storage.buckets where id!='profile-assets' or not public")).rows.length)throw Error('Review extra or private buckets before import');
   await provision(target);
+  console.log('Created staging schema');
   const hasUid=(await columns(source,'public.profile_accounts')).includes('profile_uid');
   if(hasUid)await target.exec('alter table public.profile_accounts add column profile_uid bigint');
   for(const table of tables){
@@ -55,6 +56,7 @@ export async function copy(source,target,folder,publicOrigin,download=fetch){
     await target.exec('alter table '+table+' enable trigger user');
     if(await count(target,table,where)!==n)throw Error('Row count mismatch: '+table);
     report.tables[table]=n;
+    console.log('Verified',table);
   }
   await mkdir(folder,{mode:0o700});
   const files=(await target.query('select name,metadata from storage.objects')).rows;
@@ -99,9 +101,9 @@ async function run(){
   const url=new URL('postgres://'+raw.slice(split+1));
   if(!url.hostname.endsWith('.pooler.supabase.com')&&url.hostname!=='db.hxgboekmqvhpuotddart.supabase.co')throw Error('Invalid source host');
   const source=new pg.Client({host:url.hostname,port:Number(url.port||5432),user:decodeURIComponent(user),
-    password:process.env.SUPABASE_DB_PASSWORD||decodeURIComponent(password.join(':')),database:'postgres',ssl:{rejectUnauthorized:true}});
+    password:process.env.SUPABASE_DB_PASSWORD||decodeURIComponent(password.join(':')).replace(/^\[(.*)\]$/,'$1'),database:'postgres',ssl:{rejectUnauthorized:true}});
   const target=new pg.Client({connectionString:process.env.TARGET_DATABASE_URL});
-  if(!['127.0.0.1','localhost','::1'].includes(target.host)||target.database!=='iwtxz_stage')throw Error('Expected local iwtxz_stage');
+  if((!['127.0.0.1','localhost','::1'].includes(target.host)&&target.host!==process.env.RUNNER_TEMP+'/iw')||target.database!=='iwtxz_stage')throw Error('Expected local iwtxz_stage');
   target.exec=sql=>target.query(sql);
   await source.connect();
   try{
@@ -114,5 +116,6 @@ async function run(){
   }finally{await Promise.allSettled([source.end(),target.end()]);}
 }
 if(resolve(process.argv[1])===fileURLToPath(import.meta.url))run().catch(e=>{
+  if(/^(Schema mismatch: |Missing primary key: |Row count mismatch: |Media |Review |Missing linked asset)/.test(e.message))console.error(e.message.slice(0,80));
   console.error('Import stopped. Check source, schema and empty destination.',/^[A-Z0-9_]+$/.test(e.code)?e.code:'');process.exitCode=1;
 });
