@@ -1,0 +1,67 @@
+name: Diagnose Discord live presence
+on:
+  push:
+    branches:
+      - editor/consistent-layout-uid
+    paths:
+      - .github/workflows/discord-live-check.yml
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check live service and database discovery
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "${VPS_USER}@${VPS_HOST}" bash -s <<'REMOTE'
+          set -eu
+          systemctl is-active discord-live || true
+          for path in /opt/iwtxz-discord/backend-config.js /var/www/iwtxz-site/current/backend-config.js; do
+            if test -r "$path"; then
+              if grep -Eq 'provider:[[:space:]]*"postgres"' "$path"; then echo "$path: postgres"; else echo "$path: legacy"; fi
+              if grep -Eq 'publishableKey:[[:space:]]*"public-site"' "$path"; then echo "Public API key marker: present"; else echo "Public API key marker: absent"; fi
+              if test -w "$path"; then echo "Config writable by deploy: yes"; else echo "Config writable by deploy: no"; fi
+            else
+              echo "$path: unreadable"
+            fi
+          done
+          if grep -q 'provider==="postgres"' /opt/iwtxz-discord/scripts/sync-discord-avatars.mjs 2>/dev/null; then echo "Discord discovery supports postgres: yes"; else echo "Discord discovery supports postgres: no"; fi
+          curl -sS --max-time 8 -w '\nLocal health HTTP %{http_code}\n' http://127.0.0.1:8788/discord/health || true
+          curl -sS --max-time 8 -w '\nPublic health HTTP %{http_code}\n' https://api.iwtxz.su/discord/health || true
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+          url='https://iwtxz.su/rest/v1/profile_published?select=username,settings&order=username.asc&limit=1000&offset=0'
+          try:
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'apikey':'public-site'}),timeout=10) as r:
+                  data=json.load(r)
+              ids=[x['settings']['discordUserId'] for x in data if x.get('settings',{}).get('discordSync') is True and str(x['settings'].get('discordUserId','')).isdigit()]
+              print('New database published profile count:',len(data),'Discord opt-ins:',len(ids))
+              if ids:
+                  for base in ['http://127.0.0.1:8788','https://api.iwtxz.su']:
+                      try:
+                          with urllib.request.urlopen(base+'/discord/stream/'+ids[0],timeout=5) as r:
+                              print(base,'stream HTTP',r.status)
+                              for _ in range(12):
+                                  line=r.readline()
+                                  if line.startswith(b'event:'):
+                                      print('Stream event:',line.decode().strip())
+                                      break
+                                  if not line: break
+                      except urllib.error.HTTPError as e: print(base,'stream HTTP',e.code)
+                      except Exception as e: print(base,'stream read:',type(e).__name__)
+          except Exception as e: print('New database discovery:',type(e).__name__)
+          PY
+          REMOTE
