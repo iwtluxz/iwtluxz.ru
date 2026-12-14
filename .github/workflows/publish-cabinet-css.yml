@@ -5,19 +5,18 @@ on:
       - editor/consistent-layout-uid
     paths:
       - .github/workflows/publish-cabinet-css.yml
-      - winter-cabinet.css
 permissions:
   contents: read
 concurrency:
-  group: iwtxz-cabinet-css
+  group: iwtxz-site-production
   cancel-in-progress: false
 jobs:
   publish:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Publish only cabinet stylesheet
+      - name: Prepare identical static release with patched CSS
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -31,24 +30,62 @@ jobs:
           13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
           KNOWN_HOSTS
           chmod 600 "$HOME/.ssh/known_hosts"
+          set -Eeuo pipefail
           test -s winter-cabinet.css
-          ssh -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "${VPS_USER}@${VPS_HOST}" '
-            set -eu
-            release=$(readlink -f /var/www/iwtxz-site/current)
-            test "$release" = /var/www/iwtxz-site/releases/757af14-postgres-final
-            target="$release/winter-cabinet.css"
-            test -f "$target" && test ! -L "$target"
-            test -w "$release" && test -w "$target" || { echo "Deploy account cannot modify current static release"; exit 1; }
-            tmp=$(mktemp "$release/.cabinet-css.XXXXXX")
-            trap "rm -f -- \"$tmp\"" EXIT
-            cat > "$tmp"
-            test -s "$tmp"
-            grep -q "Restore pre-migration monochrome controls" "$tmp"
-            cp -p "$target" "$target.before-monochrome"
-            chmod --reference="$target" "$tmp"
-            mv -f "$tmp" "$target"
-            echo "Cabinet stylesheet replaced"
-          ' < winter-cabinet.css
+          python3 - <<'PY'
+          import os, pathlib, shlex, subprocess
+          remote = r'''
+          import hashlib, io, os, pathlib, re, stat, sys, tarfile, tempfile
+          sha = sys.argv[1]
+          assert re.fullmatch(r"[0-9a-f]{40}", sha)
+          release = pathlib.Path("/var/www/iwtxz-site/current").resolve(strict=True)
+          assert release == pathlib.Path("/var/www/iwtxz-site/releases/757af14-postgres-final"), "Production release changed; refusing stale deployment"
+          css = sys.stdin.buffer.read()
+          assert b"Restore pre-migration monochrome controls" in css
+          assert b'provider: "postgres"' in (release / "backend-config.js").read_bytes()
+          digest = hashlib.sha256(css).hexdigest()[:12].encode()
+          pattern = rb'(winter-cabinet\.css)(?:\?v=[a-zA-Z0-9_-]+)?(?=["\x27])'
+          changed = 0
+          incoming = pathlib.Path("/home/deploy/incoming")
+          incoming.mkdir(exist_ok=True)
+          destination = incoming / ("iwtxz-site-" + sha + ".tar.gz")
+          fd, temp = tempfile.mkstemp(dir=incoming, prefix=".css-release-")
+          os.close(fd)
+          try:
+              with tarfile.open(temp, "w:gz", compresslevel=3) as archive:
+                  for item in sorted(release.rglob("*")):
+                      relative = item.relative_to(release)
+                      assert not item.is_symlink(), "Unexpected symlink in static release"
+                      assert item.is_dir() or item.is_file(), "Unexpected special file in static release"
+                      assert not any(part.startswith(".") for part in relative.parts), "Unexpected hidden file in static release"
+                      info = archive.gettarinfo(str(item), arcname="./" + relative.as_posix())
+                      if relative.as_posix() == "winter-cabinet.css":
+                          data = css
+                      elif item.is_file() and item.suffix == ".html":
+                          data, count = re.subn(pattern, lambda m: m.group(1) + b"?v=" + digest, item.read_bytes())
+                          changed += count
+                      else:
+                          data = None
+                      if data is not None:
+                          info.size = len(data)
+                          archive.addfile(info, io.BytesIO(data))
+                      elif item.is_file():
+                          with item.open("rb") as f: archive.addfile(info, f)
+                      else:
+                          archive.addfile(info)
+              assert changed > 0, "Stylesheet version not found"
+              assert pathlib.Path("/var/www/iwtxz-site/current").resolve() == release
+              os.chmod(temp, 0o600)
+              os.replace(temp, destination)
+              print("Prepared release; changed stylesheet and cache references only")
+          finally:
+              if os.path.exists(temp): os.unlink(temp)
+          '''
+          args = ["ssh", "-i", os.path.expanduser("~/.ssh/id_ed25519"), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=15", os.environ["VPS_USER"]+"@"+os.environ["VPS_HOST"]]
+          subprocess.run(args + ["python3 -c "+shlex.quote(remote)+" "+shlex.quote(os.environ["GITHUB_SHA"])], input=pathlib.Path("winter-cabinet.css").read_bytes(), check=True)
+          subprocess.run(args + ["test \"$(readlink -f /var/www/iwtxz-site/current)\" = /var/www/iwtxz-site/releases/757af14-postgres-final && sudo -n /usr/local/sbin/iwtxz-site-deploy "+shlex.quote(os.environ["GITHUB_SHA"])], check=True)
+          PY
           curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "https://iwtxz.su/winter-cabinet.css?hotfix=$GITHUB_SHA" -o "$RUNNER_TEMP/live.css"
           cmp winter-cabinet.css "$RUNNER_TEMP/live.css"
-          echo "Public stylesheet matches committed stylesheet"
+          curl -fsS --max-time 20 https://iwtxz.su/backend-config.js | grep -F 'provider: "postgres"' >/dev/null
+          echo "Public stylesheet matches committed stylesheet; PostgreSQL configuration preserved"
