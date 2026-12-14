@@ -18,15 +18,7 @@ jobs:
           node --check media-catalog.js
           npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts playwright-core@1.56.1
           CHROME_BIN="$(which google-chrome)" NODE_PATH="$RUNNER_TEMP/test/node_modules" node scripts/check-media.cjs
-      - name: Check Pinterest public widget compatibility
+      - name: Identify integration modules
         run: |
-          python3 - <<'PY'
-          import json, urllib.request
-          for name in ['pinterest','unsplash','behance','wallpaperscraft','giphy','dribbble','archdigest','deviantart']:
-              try:
-                  req=urllib.request.Request('https://widgets.pinterest.com/v3/pidgets/users/'+name+'/pins/',headers={'Origin':'https://iwtxz.su'})
-                  with urllib.request.urlopen(req,timeout=8) as r:
-                      pins=json.load(r)['data']['pins']
-                      print(name,len(pins),r.headers.get('Access-Control-Allow-Origin'),list(pins[0]),str(pins[0]['images'])[:260],flush=True)
-              except Exception as e: print(name,str(e)[:80])
-          PY
+          git ls-files | grep -Ei 'nginx|postgres|local-client|local-api|native|migration.*yml|cutover|adapter|server.*mjs|/main.rs|api.*yml' | head -120
+          git grep -l 'IwtxzLocal' -- '*.js'
