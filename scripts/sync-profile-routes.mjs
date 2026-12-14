@@ -28,7 +28,8 @@ async function publicConfig(root) {
   const context = { window: {} };
   vm.runInNewContext(await readFile(join(root, "backend-config.js"), "utf8"), context, { timeout: 1000 });
   const config = context.window.IWTXZ_BACKEND_CONFIG;
-  if (config?.provider !== "supabase" || typeof config.url !== "string" || typeof config.publishableKey !== "string") {
+  const own=config?.provider==="postgres" && config.url==="https://iwtxz.su" && config.publishableKey==="public-site";
+  if (!own && config?.provider !== "supabase" || typeof config.url !== "string" || typeof config.publishableKey !== "string") {
     throw new Error("A public Supabase configuration is required to sync profile routes.");
   }
   const url = new URL(config.url);
@@ -36,7 +37,7 @@ async function publicConfig(root) {
     throw new Error("The public Supabase URL must be an HTTPS origin.");
   }
   const key = config.publishableKey;
-  let isPublic = key.startsWith("sb_publishable_");
+  let isPublic = own || key.startsWith("sb_publishable_");
   if (!isPublic && key.split(".").length === 3) {
     try { isPublic = JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString()).role === "anon"; } catch { /* Not a public JWT. */ }
   }

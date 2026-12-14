@@ -24,4 +24,7 @@ for(const name of ['iwtlu','shakzy']){
   if(published.includes(name))await writeFile(join(output,name+'.html'),
     template.replace('<head>', '<head>\n  <meta name="iwtxz-profile" content="'+name+'">'));
 }
+if((await readFile(join(root,'backend-config.js'),'utf8')).includes('provider: "postgres"')){
+  await import('../ops/postgres/local-build.mjs');
+}
 console.log(`Static site built: ${files.length} pages and scripts, plus public assets. Private data excluded.`);

@@ -25,7 +25,7 @@
 
   function config() {
     const value = window.IWTXZ_BACKEND_CONFIG;
-    if (!value || value.provider !== "supabase" || typeof value.url !== "string" || typeof value.publishableKey !== "string" || !value.url.trim() || !value.publishableKey.trim()) {
+    if (!value || !["postgres","supabase"].includes(value.provider) || typeof value.url !== "string" || typeof value.publishableKey !== "string" || !value.url.trim() || !value.publishableKey.trim()) {
       throw error(503, "Сервер кабинета ещё не подключён. Владелец сайта должен настроить backend-config.js.", "backend_not_configured");
     }
     let url;
@@ -38,7 +38,7 @@
     if (key.split(".").length === 3) {
       try { legacyRole = JSON.parse(atob(key.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role; } catch {}
     }
-    if (!key.startsWith("sb_publishable_") && legacyRole !== "anon") {
+    if (value.provider==="postgres" ? key!=="public-site" || url.origin!=="https://iwtxz.su" : !key.startsWith("sb_publishable_") && legacyRole !== "anon") {
       throw error(503, "В настройках нужен публичный publishable/anon key. Секретный ключ использовать нельзя.", "backend_not_configured");
     }
     const accountEmailDomain = value.accountEmailDomain || "accounts.iwtxz.ru";
@@ -46,7 +46,7 @@
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(accountEmailDomain) || !/^[a-z0-9_-]+$/.test(bucket)) {
       throw error(503, "Неверные параметры сервера в backend-config.js.", "backend_not_configured");
     }
-    return { url: url.origin, key, accountEmailDomain: accountEmailDomain.toLowerCase(), bucket };
+    return { native: value.provider==="postgres",url: url.origin, key, accountEmailDomain: accountEmailDomain.toLowerCase(), bucket };
   }
 
   function isConfigured() {
@@ -155,7 +155,8 @@
 
   function createSupabaseClient(authOptions = {}, freshSession = false) {
     const settings = config();
-    if (typeof window.supabase?.createClient !== "function") {
+    const service=settings.native?window.IwtxzLocal:window.supabase;
+    if (typeof service?.createClient !== "function") {
       throw error(503, "Не загрузилась библиотека сервера. Обнови страницу.", "backend_library_missing");
     }
     const context = { retired: false, controllers: new Set(), operations: new Set(), subscription: null };
@@ -167,7 +168,7 @@
     // Tabs sharing one session still serialize refreshes. A deliberate login
     // starts without that session and cannot queue behind its abandoned lock.
     context.lockName = name => `${name}:session:${authSessionScope(storage, storageKey, initialScope)}`;
-    const instance = window.supabase.createClient(settings.url, settings.key, {
+    const instance = service.createClient(settings.url, settings.key, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: "pkce",
         storageKey, storage,
         lock: (name, timeout, action) => boundedAuthLock(context, name, timeout, action), ...authOptions },
@@ -522,7 +523,7 @@
       assertActive();
       // Existing users keep their original password flow. Only a failed alias
       // login reaches the private server resolver after a real-email binding.
-      if (!emailLogin && ["invalid_credentials", "invalid_grant"].includes(result?.error?.code) && window.IWTXZ_BACKEND_CONFIG?.usernameAuthUrl) {
+      if (!config().native && !emailLogin && ["invalid_credentials", "invalid_grant"].includes(result?.error?.code) && window.IWTXZ_BACKEND_CONFIG?.usernameAuthUrl) {
         try {
           const tokens = await usernameAuthRequest("POST", { username, password });
           assertActive();
@@ -849,6 +850,10 @@
       const body = jsonBody(options);
       const newPassword = validatePassword(body.newPassword);
       if (typeof body.currentPassword !== "string" || !body.currentPassword || body.currentPassword.length > 128) throw error(400, "Введите текущий пароль.", "invalid_password");
+      if(config().native){
+        throwIfError(await getClient().auth.updateUser({password:newPassword,currentPassword:body.currentPassword}),"password");
+        return {ok:true,user:{username:account.username}};
+      }
       // Verify the old password explicitly: hosted Auth versions may ignore current_password on updateUser.
       // The isolated client never persists its short-lived session or broadcasts into the main client.
       const nonce = [...window.crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -961,7 +966,7 @@
     // cancelled bootstrap. Retired clients cannot write over the new session.
     const location = new URL(window.location.href || window.location.origin);
     const callback = path === "/api/builder/auth/me" && ["callback", "link", "recovery", "email"].includes(location.searchParams.get("auth")) && (location.searchParams.has("code") || location.hash.includes("access_token="));
-    const freshSession = !options.signal?.aborted && ((/^\/api\/builder\/auth\/(signup|login)$/.test(path) && String(options.method).toUpperCase() === "POST") || (callback && !clientContexts.get(client)?.callbackPending));
+    const freshSession = !options.signal?.aborted && ((/^\/api\/builder\/auth\/(signup|login)$/.test(path) && String(options.method).toUpperCase() === "POST") || (callback && !(config().native && location.searchParams.get("auth")==="email") && !clientContexts.get(client)?.callbackPending));
     const instance = typeof path === "string" && /^\/api\/builder\/profile\/[a-z0-9_-]+$/i.test(path) ? getPublicClient() : getClient(freshSession);
     if (callback) clientContexts.get(instance).callbackPending = true;
     return boundedOperation(instance, (assertActive) => dispatchRequest(path, options, assertActive), { ...options, authMutation: /^\/api\/builder\/auth\/(signup|login|password|oauth|email|complete|recovery-password)$/.test(path) });
