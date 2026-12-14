@@ -213,3 +213,7 @@ body:not(.is-entered) > .music-volume { visibility: hidden; }
  .music-player, .music-player.iwtxz-player-classic { position: relative; left: auto; bottom: auto; transform: none; align-self: center; }
  body:not(.is-entered) .music-player { transform: none; }
 }
+
+/* Reveal the prepared profile together; keep actual error messages available. */
+body.is-loading .page-message {display:none}
+body.is-loading :is(.profile-background-video,.profile-background-image,.profile-shade,.profile,.music-player,.entry-overlay) {visibility:hidden!important}
