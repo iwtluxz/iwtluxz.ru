@@ -1,0 +1,20 @@
+name: Check media catalog
+on:
+  push:
+    branches: [editor/consistent-layout-uid]
+    paths: ['media-catalog.*','scripts/check-media.cjs','.github/workflows/check-media.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node --check media-catalog.js
+          npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts playwright-core@1.56.1
+          CHROME_BIN="$(which google-chrome)" NODE_PATH="$RUNNER_TEMP/test/node_modules" node scripts/check-media.cjs
