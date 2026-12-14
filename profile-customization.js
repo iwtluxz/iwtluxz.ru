@@ -147,6 +147,8 @@
     let detailsProfile = null;
     let detailsUsername = "";
     let detailsTab = "board";
+    let detailsExpanded = false;
+    let detailsRenderKey = "";
     let snapshotState = 'disabled';
     let scene = window.IwtxzProfileScene?.create();
     let profileLayout = window.IwtxzProfileLayout?.create();
@@ -171,15 +173,23 @@
         const guild = make("span", "iwtxz-discord-details-guild");
         usernameRow.append(username, guild);
         const status = make("p", "iwtxz-discord-details-status");
-        avatarRow.append(avatar, status);
+        const avatarWrap = make("div", "iwtxz-discord-details-avatar-wrap");
+        const decoration = make("img", "iwtxz-discord-details-decoration"); decoration.alt = ""; decoration.hidden = true;
+        const presence = make("span", "iwtxz-discord-details-presence"); presence.hidden = true;
+        avatarWrap.append(avatar, decoration, presence);
+        avatarRow.append(avatarWrap, status);
         const badges = make("div", "iwtxz-discord-details-badges");
-        const bioHeading = make("h3", "iwtxz-discord-details-bio-heading"); bioHeading.textContent = "Биография";
+        const bioHeading = make("h3", "iwtxz-discord-details-bio-heading"); bioHeading.textContent = "Описание";
         const bio = make("p", "iwtxz-discord-details-bio");
         const memberHeading = make("h3", "iwtxz-discord-details-member-heading"); memberHeading.textContent = "В числе участников с";
         const member = make("p", "iwtxz-discord-details-member");
         const integrationsHeading = make("h3", "iwtxz-discord-details-integrations-heading"); integrationsHeading.textContent = "Интеграции";
         const integrations = make("div", "iwtxz-discord-details-integrations");
         const copy = make("button", "iwtxz-discord-details-copy"); copy.type = "button"; copy.textContent = "Скопировать ник";
+        const actions = make("div", "iwtxz-discord-details-actions");
+        const open = make("a", "iwtxz-discord-details-open"); open.target = "_blank"; open.rel = "noopener noreferrer";
+        open.textContent = "Открыть Discord ↗"; open.hidden = true;
+        actions.append(open, copy);
         const message = make("p", "iwtxz-discord-details-message"); message.setAttribute("role", "status");
         copy.addEventListener("click", async () => {
           try { await navigator.clipboard.writeText(detailsUsername); message.textContent = "Ник скопирован."; }
@@ -187,13 +197,13 @@
         });
         close.addEventListener("click", () => detailsDialog.close());
         detailsDialog.addEventListener("click", e => { if (e.target === detailsDialog) detailsDialog.close(); });
-        identity.append(avatarRow, name, usernameRow, badges, copy, message, bioHeading, bio, memberHeading, member, integrationsHeading, integrations);
+        identity.append(avatarRow, name, usernameRow, badges, actions, message, bioHeading, bio, memberHeading, member, integrationsHeading, integrations);
         const main = make("section", "iwtxz-discord-details-main");
         const tabs = make("div", "iwtxz-discord-details-tabs"); tabs.setAttribute("role", "tablist"); tabs.setAttribute("aria-label", "Разделы профиля");
         for (const [id, label] of [["board", "Доска"], ["activity", "Активность"], ["wishlist", "Вишлист"]]) {
           const tab = make("button", "iwtxz-discord-details-tab");
           tab.type = "button"; tab.textContent = label; tab.dataset.tab = id; tab.id = `iwtxz-discord-tab-${id}`; tab.setAttribute("role", "tab"); tab.setAttribute("aria-controls", "iwtxz-discord-tab-panel");
-          tab.addEventListener("click", () => { detailsTab = id; updateDiscordDetails(detailsProfile); });
+          tab.addEventListener("click", () => { detailsTab = id; detailsExpanded = false; updateDiscordDetails(detailsProfile); });
           tabs.append(tab);
         }
         tabs.addEventListener("keydown", event => {
@@ -218,6 +228,20 @@
       const avatar = get(".iwtxz-discord-details-avatar");
       if (nodes.discordAvatar?.src && !nodes.discordAvatar.hidden) { avatar.src = nodes.discordAvatar.src; avatar.hidden = false; }
       else { avatar.removeAttribute("src"); avatar.hidden = true; }
+      const decoration = get(".iwtxz-discord-details-decoration");
+      const decorationId = profile?.avatarDecoration?.asset;
+      const decorationUrl = settings.discordUseAvatar !== false && !avatar.hidden && /^(?:a_)?[a-f0-9]{32}$/i.test(decorationId || "") ? "https://cdn.discordapp.com/avatar-decoration-presets/" + decorationId + ".png?size=240" : "";
+      if (decorationUrl && decoration.src !== decorationUrl) decoration.src = decorationUrl;
+      decoration.hidden = !decorationUrl;
+      if (!decorationUrl) decoration.removeAttribute("src");
+      const presence = get(".iwtxz-discord-details-presence");
+      presence.hidden = !profile || avatar.hidden;
+      presence.dataset.presence = ["online","idle","dnd","offline"].includes(profile?.status) ? profile.status : "offline";
+      presence.title = {online:"В сети",idle:"Неактивен",dnd:"Не беспокоить",offline:"Не в сети"}[presence.dataset.presence];
+      presence.setAttribute("aria-label", presence.title);
+      const open = get(".iwtxz-discord-details-open");
+      open.hidden = !/^\d{17,20}$/.test(profile?.id || "");
+      if (!open.hidden) open.href = "https://discord.com/users/" + profile.id; else open.removeAttribute("href");
       get(".iwtxz-discord-details-name").textContent = nodes.discordName?.title || nodes.discordName?.textContent || "Discord";
       const username = detailsUsername;
       get(".iwtxz-discord-details-username").textContent = username ? (username.startsWith("@") ? username : `@${username}`) : "";
@@ -236,10 +260,22 @@
         }
       }
       const bio = text(settings.discordBio, 500);
-      get(".iwtxz-discord-details-bio").textContent = bio;
+      const bioNode = get(".iwtxz-discord-details-bio");
+      bioNode.replaceChildren();
+      for (const part of bio.split(/(https:\/\/[^\s<>"']+)/g)) {
+        if (!part.startsWith("https://")) { bioNode.append(document.createTextNode(part)); continue; }
+        try {
+          const url = new URL(part);
+          if (url.protocol !== "https:" || url.username || url.password) throw Error();
+          const link = document.createElement("a"); link.href = url.href; link.textContent = part; link.target = "_blank"; link.rel = "noopener noreferrer"; bioNode.append(link);
+        } catch { bioNode.append(document.createTextNode(part)); }
+      }
       get(".iwtxz-discord-details-bio-heading").hidden = !bio;
       get(".iwtxz-discord-details-bio").hidden = !bio;
-      const date = text(settings.discordMemberSince, 10);
+      let date = text(settings.discordMemberSince, 10);
+      if (!date && /^\d{17,20}$/.test(profile?.id || "")) {
+        try { date = new Date(Number((BigInt(profile.id) >> 22n) + 1420070400000n)).toLocaleDateString("ru-RU", {day:"numeric",month:"short",year:"numeric"}); } catch {}
+      }
       get(".iwtxz-discord-details-member").textContent = date;
       get(".iwtxz-discord-details-member-heading").hidden = !date;
       get(".iwtxz-discord-details-member").hidden = !date;
@@ -253,7 +289,13 @@
           if (target.protocol !== "https:" || target.username || target.password) continue;
           const link = document.createElement("a");
           link.href = target.href; link.target = "_blank"; link.rel = "noopener noreferrer";
-          link.textContent = `${text(name, 80)} ↗`; integrations.append(link);
+          const symbol = document.createElement("span"); symbol.className = "iwtxz-discord-integration-icon";
+          const host = target.hostname.toLowerCase();
+          symbol.textContent = /(^|\.)spotify\.com$/.test(host) ? "♫" : /(^|\.)(steamcommunity\.com|steampowered\.com)$/.test(host) ? "◉" : "↗";
+          symbol.dataset.service = /(^|\.)spotify\.com$/.test(host) ? "spotify" : /(^|\.)(steamcommunity\.com|steampowered\.com)$/.test(host) ? "steam" : "link";
+          symbol.setAttribute("aria-hidden","true");
+          const caption = document.createElement("span"); caption.textContent = text(name, 80) + " ↗";
+          link.append(symbol,caption); integrations.append(link);
         } catch { console.warn("Invalid Discord profile integration URL"); }
       }
       get(".iwtxz-discord-details-integrations-heading").hidden = !integrations.children.length;
@@ -265,18 +307,20 @@
       }
       const panel = get(".iwtxz-discord-details-panel");
       panel.setAttribute("aria-labelledby", `iwtxz-discord-tab-${detailsTab}`);
+      get(".iwtxz-discord-details-copy").hidden = !username;
+      const renderKey = JSON.stringify([detailsTab, detailsExpanded, settings.discordFavoriteGame, settings.discordGames, settings.discordFavoriteGames, settings.discordWishlist, settings.discordActivityNote, nodes.discordActivity?.textContent]);
+      if (renderKey === detailsRenderKey) return;
+      detailsRenderKey = renderKey;
       panel.replaceChildren();
-      const heading = document.createElement("h3");
-      heading.className = "iwtxz-discord-panel-heading";
-      heading.textContent = detailsTab === "board" ? "Игровая доска" : detailsTab === "activity" ? "Активность" : "Вишлист";
-      panel.append(heading);
       function addGames(title, value, limit, compact) {
         const lines = text(value, 4000).split(/\r?\n/).filter(line => line.trim()).slice(0, limit);
         if (!lines.length) return false;
         const widget = document.createElement("section"); widget.className = "iwtxz-discord-widget";
-        const label = document.createElement("h4"); label.textContent = title; widget.append(label);
+        if (title === "Любимая игра") widget.classList.add("iwtxz-discord-featured");
+        else { const label = document.createElement("h4"); label.textContent = title; widget.append(label); }
         const list = document.createElement("div"); list.className = compact ? "iwtxz-discord-game-grid" : "iwtxz-discord-game-list";
-        for (const line of lines) {
+        const collapsible = title === "Текущие игры" && lines.length > 2;
+        for (const line of collapsible && !detailsExpanded ? lines.slice(0,2) : lines) {
           const [rawName, rawCover, rawTags] = line.split("|");
           const name = text(rawName.trim(), 80);
           if (!name) continue;
@@ -298,7 +342,7 @@
             showPlaceholder();
           }
           const body = document.createElement("div"); body.className = "iwtxz-discord-game-body";
-          const nameNode = document.createElement("strong"); nameNode.textContent = name; body.append(nameNode);
+          const nameNode = document.createElement("strong"); nameNode.textContent = name; body.append(nameNode); card.title = name;
           const tags = document.createElement("div"); tags.className = "iwtxz-discord-game-tags";
           for (const tag of text(rawTags, 150).split(",").map(value => value.trim()).filter(Boolean).slice(0, 5)) {
             const chip = document.createElement("span"); chip.textContent = tag; tags.append(chip);
@@ -306,7 +350,14 @@
           body.append(tags); card.append(body); list.append(card);
         }
         if (!list.children.length) return false;
-        widget.append(list); panel.append(widget); return true;
+        widget.append(list);
+        if (collapsible) {
+          const more = document.createElement("button"); more.type = "button"; more.className = "iwtxz-discord-game-more";
+          more.textContent = detailsExpanded ? "Свернуть" : "Показать больше";
+          more.addEventListener("click", () => { detailsExpanded = !detailsExpanded; updateDiscordDetails(detailsProfile); });
+          widget.append(more);
+        }
+        panel.append(widget); return true;
       }
       let populated = false;
       if (detailsTab === "board") {
