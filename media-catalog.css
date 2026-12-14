@@ -21,8 +21,8 @@ body:not(.auth-locked) .topbar #accountControls { justify-self:end; min-width:0;
 #mediaCatalog .media-action { padding:13px 17px; border-radius:13px; background:#282828; color:white; font-size:12px }
 #mediaCatalog .media-primary { color:#111; background:#eee }
 #mediaCatalog .media-action:hover { filter:brightness(.85) }
-.media-batch { columns:260px; column-gap:16px }
-#mediaCatalog .media-card { display:block; width:100%; position:relative; break-inside:avoid; margin-bottom:16px; border-radius:18px; overflow:hidden; background:#191919; text-align:left; padding:0 }
+.media-grid { position:relative }
+#mediaCatalog .media-card { display:block; width:var(--pin-width); position:absolute; margin:0; border-radius:18px; overflow:hidden; background:#191919; text-align:left; padding:0 }
 .media-card :is(img,video) { display:block; width:100%; height:auto; min-height:110px; object-fit:cover; transition:transform .35s }
 .media-card:hover :is(img,video) { transform:scale(1.035) }
 .media-card strong { position:absolute; inset:auto 0 0; padding:50px 16px 16px; background:linear-gradient(transparent,#000c); font-size:13px; color:white; overflow-wrap:anywhere }
@@ -50,8 +50,7 @@ body:not(.auth-locked) .topbar #accountControls { max-width:min(240px,calc(50vw 
   .topbar .media-nav { grid-row:3 }
   .topbar .cabinet-language { grid-column:3 }
   #mediaCatalog { padding:18px 12px 50px }
-  .media-batch { columns:2; column-gap:10px }
-  #mediaCatalog .media-card { margin-bottom:10px; border-radius:14px }
+  #mediaCatalog .media-card { border-radius:14px }
   .media-card strong { padding:34px 10px 12px; font-size:11px }
   .media-filters { order:3; width:100%; justify-content:space-between }
   #mediaCatalog .media-filters button { flex:1; padding:10px 3px; font-size:11px }

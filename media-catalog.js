@@ -1,5 +1,8 @@
 (() => {
   'use strict';
+  if (location.pathname === '/index.html') {
+    history.replaceState(history.state, '', '/' + location.search + location.hash);
+  }
   // Only public Pinterest profile widgets. No visitor session or API keys.
   const sources = {
     unsplash: 'фото природа пейзаж горы обои фотография',
@@ -19,7 +22,10 @@
   let shared = [], loading = false, missing = 0, refreshed = 0;
   let activeRequest, poll, limit = 36, results = [];
   function cleanText(value) {
-    return typeof value === 'string' ? value.replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim().slice(0,320) : '';
+    return typeof value === 'string' ? value.replace(/&(?:amp;)?#(x[0-9a-f]{1,6}|[0-9]{1,7});/gi, (_, raw) => {
+      const n = raw[0].toLowerCase()==='x' ? parseInt(raw.slice(1),16) : Number(raw);
+      return n>0 && n<=0x10ffff ? String.fromCodePoint(n) : '';
+    }).replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim().slice(0,320) : '';
   }
   function publicPin(pin, author) {
     const id = String(pin?.id || '');
@@ -159,7 +165,7 @@
       activeRequest?.abort();
       activeRequest=null;
       loading=false;
-      grid.replaceChildren();
+      resetGrid();
     }
     window.scrollTo(0,0);
   }
@@ -205,6 +211,39 @@
       label+(loading?' · обновляем…':missing && shared.length?' · часть источников недоступна':'');
   }
   function typeOf(item) { return item.video ? 3 : kind(item.url); }
+  // All pages share the same column heights. Preserve DOM and keyboard order.
+  function layoutCards() {
+    if (panel.hidden || !grid.clientWidth) return;
+    const narrow = matchMedia('(max-width:760px)').matches;
+    const gap = narrow ? 10 : 16;
+    const width = grid.clientWidth;
+    const count = narrow ? 2 : Math.max(2,Math.floor((width+gap)/(260+gap)));
+    const column = (width-gap*(count-1))/count;
+    grid.style.setProperty('--pin-width', column+'px');
+    const bottoms = Array(count).fill(0);
+    const cards = Array.from(grid.children);
+    const heights = cards.map(card => card.getBoundingClientRect().height);
+    cards.forEach((card,i)=>{
+      const x = bottoms.indexOf(Math.min(...bottoms));
+      card.style.left = x*(column+gap)+'px';
+      card.style.top = bottoms[x]+'px';
+      bottoms[x] += heights[i]+gap;
+    });
+    grid.style.height = Math.max(0,Math.max(...bottoms)-gap)+'px';
+  }
+  let layoutFrame;
+  function scheduleLayout() {
+    cancelAnimationFrame(layoutFrame);
+    layoutFrame = requestAnimationFrame(layoutCards);
+  }
+  const cardSizes = new ResizeObserver(scheduleLayout);
+  new ResizeObserver(scheduleLayout).observe(grid);
+  window.addEventListener('resize',scheduleLayout);
+  function resetGrid(){
+    cardSizes.disconnect();
+    grid.replaceChildren();
+    grid.style.height='0px';
+  }
   function render() {
     filters.forEach((b,i) => b.setAttribute('aria-pressed',String(i === filter)));
     const terms = normalize(search.value).split(/\s+/);
@@ -214,13 +253,12 @@
       return (!filter || filter === 4 || filter === type) && terms.every(t => text.includes(t));
     });
     syncStatus();
-    grid.replaceChildren();
+    resetGrid();
     appendPage(0);
   }
   function appendPage(start) {
     more.hidden=limit>=results.length;
-    const batch=document.createElement('div');
-    batch.className='media-batch';
+    const batch=document.createDocumentFragment();
     for (const item of results.slice(start,limit)) {
       const card = document.createElement('button');
       card.className = 'media-card';
@@ -240,8 +278,10 @@
       }
       card.onclick = () => preview(item);
       batch.append(card);
+      cardSizes.observe(card);
     }
-    if(batch.childElementCount) grid.append(batch);
+    grid.append(batch);
+    layoutCards();
   }
   more.onclick=()=>{
     if(more.hidden || panel.hidden)return;
