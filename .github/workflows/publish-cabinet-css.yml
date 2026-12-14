@@ -58,9 +58,9 @@ jobs:
                       assert not item.is_symlink(), "Unexpected symlink in static release"
                       assert item.is_dir() or item.is_file(), "Unexpected special file in static release"
                       # Match build-static.mjs: .nojekyll is a legitimate public file.
-              # Never package other dotfiles (including deployment metadata).
-              if relative.as_posix() != ".nojekyll" and any(part.startswith(".") for part in relative.parts):
-                  continue
+                      # Never package other dotfiles (including deployment metadata).
+                      if relative.as_posix() != ".nojekyll" and any(part.startswith(".") for part in relative.parts):
+                          continue
                       info = archive.gettarinfo(str(item), arcname="./" + relative.as_posix())
                       if relative.as_posix() == "winter-cabinet.css":
                           data = css
@@ -84,6 +84,7 @@ jobs:
           finally:
               if os.path.exists(temp): os.unlink(temp)
           '''
+          compile(remote, "remote_release.py", "exec")
           args = ["ssh", "-i", os.path.expanduser("~/.ssh/id_ed25519"), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=15", os.environ["VPS_USER"]+"@"+os.environ["VPS_HOST"]]
           subprocess.run(args + ["python3 -c "+shlex.quote(remote)+" "+shlex.quote(os.environ["GITHUB_SHA"])], input=pathlib.Path("winter-cabinet.css").read_bytes(), check=True)
           subprocess.run(args + ["test \"$(readlink -f /var/www/iwtxz-site/current)\" = /var/www/iwtxz-site/releases/757af14-postgres-final && sudo -n /usr/local/sbin/iwtxz-site-deploy "+shlex.quote(os.environ["GITHUB_SHA"])], check=True)
