@@ -18,16 +18,15 @@ jobs:
           node --check media-catalog.js
           npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts playwright-core@1.56.1
           CHROME_BIN="$(which google-chrome)" NODE_PATH="$RUNNER_TEMP/test/node_modules" node scripts/check-media.cjs
-      - name: Check shared media availability
+      - name: Check Pinterest public widget compatibility
         run: |
           python3 - <<'PY'
-          import json, pathlib, subprocess, concurrent.futures
-          src=pathlib.Path('media-catalog.js').read_text()
-          items=json.loads(src.split('const shared = ')[1].split('];')[0]+']')
-          def check(item):
-              url=item['url']
-              if not url.startswith(('https://i.pinimg.com/','https://iwtxz.su/','https://interactive-examples.mdn.mozilla.net/')): return
-              r=subprocess.run(['curl','-s','-o','/dev/null','--max-time','12','-w','%{http_code} %{content_type}',url],capture_output=True,text=True)
-              print(item['title'],r.stdout)
-          with concurrent.futures.ThreadPoolExecutor(4) as pool: list(pool.map(check,items))
+          import json, urllib.request
+          for name in ['pinterest','unsplash','behance','wallpaperscraft','giphy','dribbble','archdigest','deviantart']:
+              try:
+                  req=urllib.request.Request('https://widgets.pinterest.com/v3/pidgets/users/'+name+'/pins/',headers={'Origin':'https://iwtxz.su'})
+                  with urllib.request.urlopen(req,timeout=8) as r:
+                      pins=json.load(r)['data']['pins']
+                      print(name,len(pins),r.headers.get('Access-Control-Allow-Origin'),list(pins[0]),str(pins[0]['images'])[:260],flush=True)
+              except Exception as e: print(name,str(e)[:80])
           PY
