@@ -1,0 +1,118 @@
+name: Publish live public Pinterest catalog
+on:
+  push:
+    branches:
+      - editor/consistent-layout-uid
+    paths:
+      - .github/workflows/publish-pin-stream.yml
+permissions:
+  contents: read
+concurrency:
+  group: iwtxz-site-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install catalog assets and cabinet references
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          set -Eeuo pipefail
+          node --check media-catalog.js
+          python3 - <<'PY'
+          import os, pathlib, shlex, subprocess, json, time
+          remote = r'''
+          import hashlib, io, os, pathlib, re, stat, sys, tarfile, tempfile, json, subprocess
+          sha = sys.argv[1]
+          assert re.fullmatch(r"[0-9a-f]{40}", sha)
+          release = pathlib.Path("/var/www/iwtxz-site/current").resolve(strict=True)
+          patches = {name: content.encode() for name,content in json.load(sys.stdin).items()}
+          assert set(patches) == {"media-catalog.js","media-catalog.css"}
+          assert b'provider: "postgres"' in (release / "backend-config.js").read_bytes()
+          if release.name.startswith(sha+"-") and all((release / name).read_bytes() == data for name,data in patches.items()):
+              print("Requested release already installed; skipping redeployment",flush=True)
+              sys.exit(0)
+          assert release.name.startswith("5d49d5d67b9fd12d6abec510aa74f7415b049d12-"), "Production release changed"
+          page = (release/"index.html").read_bytes()
+          for name,content in patches.items():
+              previous = (release/name).read_bytes()
+              if previous == content: continue
+              old = (name+"?v="+hashlib.sha256(previous).hexdigest()[:12]).encode()
+              new = (name+"?v="+hashlib.sha256(content).hexdigest()[:12]).encode()
+              assert page.count(old)==1, "Version mismatch"
+              page = page.replace(old,new)
+          patches["index.html"] = page
+          assert b'widgets.pinterest.com' in patches["media-catalog.js"]
+          incoming = pathlib.Path("/home/deploy/incoming")
+          incoming.mkdir(exist_ok=True)
+          destination = incoming / ("iwtxz-site-" + sha + ".tar.gz")
+          fd, temp = tempfile.mkstemp(dir=incoming, prefix=".css-release-")
+          os.close(fd)
+          try:
+              with tarfile.open(temp, "w:gz", compresslevel=3) as archive:
+                  for item in sorted(release.rglob("*")):
+                      relative = item.relative_to(release)
+                      assert not item.is_symlink(), "Unexpected symlink in static release"
+                      assert item.is_dir() or item.is_file(), "Unexpected special file in static release"
+                      # Match build-static.mjs: .nojekyll is a legitimate public file.
+                      # Never package other dotfiles (including deployment metadata).
+                      if relative.as_posix() != ".nojekyll" and any(part.startswith(".") for part in relative.parts):
+                          continue
+                      info = archive.gettarinfo(str(item), arcname="./" + relative.as_posix())
+                      if relative.as_posix() in patches:
+                          continue
+                      if item.is_file():
+                          with item.open("rb") as f: archive.addfile(info, f)
+                      else:
+                          archive.addfile(info)
+                  for name,data in patches.items():
+                      info = tarfile.TarInfo("./"+name)
+                      info.size = len(data)
+                      info.mode = 0o644
+                      info.mtime = int(__import__("time").time())
+                      archive.addfile(info,io.BytesIO(data))
+              assert pathlib.Path("/var/www/iwtxz-site/current").resolve() == release
+              os.chmod(temp, 0o600)
+              os.replace(temp, destination)
+              print("Prepared release; updated catalog assets and index references only",flush=True)
+              subprocess.run(["sudo","-n","/usr/local/sbin/iwtxz-site-deploy",sha],check=True)
+              current = pathlib.Path("/var/www/iwtxz-site/current").resolve(strict=True)
+              assert current.name.startswith(sha+"-")
+              assert all((current / name).read_bytes() == data for name,data in patches.items())
+              print("Installed catalog files verified on VPS",flush=True)
+          finally:
+              if os.path.exists(temp): os.unlink(temp)
+          '''
+          compile(remote, "remote_release.py", "exec")
+          args = ["ssh", "-i", os.path.expanduser("~/.ssh/id_ed25519"), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=25", "-o", "ServerAliveInterval=20", "-o", "ServerAliveCountMax=6", os.environ["VPS_USER"]+"@"+os.environ["VPS_HOST"]]
+          sha = shlex.quote(os.environ["GITHUB_SHA"])
+          command = "python3 -c "+shlex.quote(remote)+" "+sha
+          payload = json.dumps({name:pathlib.Path(name).read_text() for name in ["media-catalog.js","media-catalog.css"]}).encode()
+          for attempt in range(3):
+              result = subprocess.run(args + [command], input=payload)
+              if result.returncode == 0: break
+              if result.returncode != 255 or attempt == 2: raise SystemExit(result.returncode)
+              print("SSH connection interrupted; retrying safely",flush=True)
+              time.sleep(8*(attempt+1))
+          PY
+          for asset in media-catalog.js media-catalog.css; do
+            curl -fsS --connect-timeout 10 --max-time 20 --retry 2 --retry-delay 2 -H 'Cache-Control: no-cache' "https://iwtxz.su/$asset?hotfix=$GITHUB_SHA" -o "$RUNNER_TEMP/live-asset"
+            cmp "$asset" "$RUNNER_TEMP/live-asset"
+          done
+          curl -fsS --connect-timeout 10 --max-time 20 --retry 2 --retry-delay 2 https://iwtxz.su/backend-config.js | grep -F 'provider: "postgres"' >/dev/null
+          version=$(sha256sum media-catalog.js | cut -c1-12)
+          curl -fsS --retry 2 --max-time 25 "https://iwtxz.su/?catalog=$GITHUB_SHA" | grep -F "media-catalog.js?v=$version" >/dev/null
+          echo "Public catalog assets match committed assets; PostgreSQL configuration preserved"
