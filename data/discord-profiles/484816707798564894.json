@@ -5,8 +5,8 @@
   "username": "iwtluz",
   "globalName": "//",
   "displayName": "//",
-  "avatarHash": "60cf81c5f8cfeea95ce42d6e691f1b1c",
-  "avatarUrl": "https://cdn.discordapp.com/avatars/484816707798564894/60cf81c5f8cfeea95ce42d6e691f1b1c.png?size=256",
+  "avatarHash": "016492b43fb451d6380144620e03fd31",
+  "avatarUrl": "https://cdn.discordapp.com/avatars/484816707798564894/016492b43fb451d6380144620e03fd31.png?size=256",
   "badges": [
     {
       "id": "house-bravery",
@@ -23,8 +23,13 @@
     "skuId": "1252404760448077864"
   },
   "statusText": "ww basedgod life",
-  "status": "offline",
-  "activity": null,
+  "status": "idle",
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "Broken Toy Airplanes - Lucky Number 3",
+    "state": "Broken Toy Airplanes"
+  },
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1797227287636
+  "updatedAt": 1797291104613
 }
