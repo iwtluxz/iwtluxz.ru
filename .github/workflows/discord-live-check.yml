@@ -29,6 +29,9 @@ jobs:
           ssh -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "${VPS_USER}@${VPS_HOST}" bash -s <<'REMOTE'
           set -eu
           systemctl is-active discord-live || true
+          if sudo -n -l /usr/bin/install -m 0644 /home/deploy/incoming/discord-backend-config.js /opt/iwtxz-discord/backend-config.js >/dev/null 2>&1; then echo "Authorized config install: yes"; else echo "Authorized config install: no"; fi
+          if sudo -n -l /usr/bin/install -m 0644 /home/deploy/incoming/discord-sync.mjs /opt/iwtxz-discord/scripts/sync-discord-avatars.mjs >/dev/null 2>&1; then echo "Authorized discovery install: yes"; else echo "Authorized discovery install: no"; fi
+          if sudo -n -l /usr/bin/systemctl restart discord-live >/dev/null 2>&1; then echo "Authorized Discord restart: yes"; else echo "Authorized Discord restart: no"; fi
           for path in /opt/iwtxz-discord/backend-config.js /var/www/iwtxz-site/current/backend-config.js; do
             if test -r "$path"; then
               if grep -Eq 'provider:[[:space:]]*"postgres"' "$path"; then echo "$path: postgres"; else echo "$path: legacy"; fi
