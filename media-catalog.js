@@ -237,8 +237,13 @@
     layoutFrame = requestAnimationFrame(layoutCards);
   }
   const cardSizes = new ResizeObserver(scheduleLayout);
-  new ResizeObserver(scheduleLayout).observe(grid);
-  window.addEventListener('resize',scheduleLayout);
+  let measuredWidth = 0;
+  new ResizeObserver(([entry])=>{
+    if (measuredWidth === entry.contentRect.width) return;
+    measuredWidth = entry.contentRect.width;
+    layoutCards();
+  }).observe(grid);
+  window.addEventListener('resize',layoutCards);
   function resetGrid(){
     cardSizes.disconnect();
     grid.replaceChildren();

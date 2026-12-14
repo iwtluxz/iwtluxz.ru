@@ -59,6 +59,7 @@ assert.equal(await p.locator('.media-card').count(),13);
 await p.click('.media-filters button:text-is("Все")');
 for(let width of [1440,1161,980,768,390,320]){
 await p.setViewportSize({width,height:820});
+await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);console.log(width,await p.evaluate(()=>[document.documentElement.scrollWidth,...[...document.querySelectorAll('.topbar>*')].map(e=>[e.className.split(' ')[0],...['x','right','y'].map(k=>Math.round(e.getBoundingClientRect()[k]))])]));
 }
 await p.fill('.media-search input','япония ночь'); assert.equal(await p.locator('.media-card').count(),1);
