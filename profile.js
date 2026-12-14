@@ -350,7 +350,8 @@
     if(frame && (developer || /^[1-9]\d*$/.test(uid))) {
       const tip=document.createElement('span');
       tip.className='profile-identity-tip';
-      tip.textContent=developer?'Активный разработчик':'UID '+uid.padStart(2,'0');
+      tip.dataset.kind=developer?'developer':'uid';
+      tip.textContent=developer?'Активный разработчик':'UID: #'+uid;
       if(developer){
         const icon=document.createElement('img');
         icon.src='img/curomi.gif';icon.alt='';tip.append(icon);
