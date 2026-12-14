@@ -39,7 +39,7 @@ jobs:
           sha = sys.argv[1]
           assert re.fullmatch(r"[0-9a-f]{40}", sha)
           release = pathlib.Path("/var/www/iwtxz-site/current").resolve(strict=True)
-          assert release == pathlib.Path("/var/www/iwtxz-site/releases/757af14-postgres-final"), "Production release changed; refusing stale deployment"
+          assert release == pathlib.Path("/var/www/iwtxz-site/releases/b7e775160a73b44ff7a2257e12055f3eff1a2146-20261214T131323Z"), "Production release changed; refusing stale deployment"
           css = sys.stdin.buffer.read()
           assert b"Restore pre-migration monochrome controls" in css
           assert b'provider: "postgres"' in (release / "backend-config.js").read_bytes()
@@ -87,7 +87,7 @@ jobs:
           compile(remote, "remote_release.py", "exec")
           args = ["ssh", "-i", os.path.expanduser("~/.ssh/id_ed25519"), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=15", os.environ["VPS_USER"]+"@"+os.environ["VPS_HOST"]]
           subprocess.run(args + ["python3 -c "+shlex.quote(remote)+" "+shlex.quote(os.environ["GITHUB_SHA"])], input=pathlib.Path("winter-cabinet.css").read_bytes(), check=True)
-          subprocess.run(args + ["test \"$(readlink -f /var/www/iwtxz-site/current)\" = /var/www/iwtxz-site/releases/757af14-postgres-final && sudo -n /usr/local/sbin/iwtxz-site-deploy "+shlex.quote(os.environ["GITHUB_SHA"])], check=True)
+          subprocess.run(args + ["test \"$(readlink -f /var/www/iwtxz-site/current)\" = /var/www/iwtxz-site/releases/b7e775160a73b44ff7a2257e12055f3eff1a2146-20261214T131323Z && sudo -n /usr/local/sbin/iwtxz-site-deploy "+shlex.quote(os.environ["GITHUB_SHA"])], check=True)
           PY
           curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "https://iwtxz.su/winter-cabinet.css?hotfix=$GITHUB_SHA" -o "$RUNNER_TEMP/live.css"
           cmp winter-cabinet.css "$RUNNER_TEMP/live.css"
