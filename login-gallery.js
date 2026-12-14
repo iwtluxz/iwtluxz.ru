@@ -128,6 +128,53 @@
 
   const cacheKey = "iwtxz-login-gallery-v3";
   let renderedKey = "";
+  let renderEpoch = 0;
+  const imagePreparation = new Map();
+  function prepareVisibleWall(epoch) {
+    // All tracks have been mounted at their final dimensions before measuring.
+    const cards = [...rows.querySelectorAll(".gallery-card")].filter(card => {
+      const rect = card.getBoundingClientRect();
+      return rect.right > 0 && rect.left < innerWidth && rect.bottom > 0 && rect.top < innerHeight;
+    });
+    const covers = cards.map(card => card.querySelector(".gallery-cover"));
+    const avatars = cards.map(card => card.querySelector(".gallery-avatar"));
+    const initialImages = new Set();
+    for (const avatar of avatars) avatar.loading = "eager";
+    for (const cover of covers) {
+      if (cover.dataset.video) {
+        cover.dataset.visible = "true";
+        if (!cover.querySelector("video")) pendingVideos.add(cover);
+      } else if (cover.dataset.background) {
+        showImage(cover);
+        const url = cover.dataset.background;
+        if (!imagePreparation.has(url)) {
+          const image = new Image();
+          const item = {done:false};
+          imagePreparation.set(url,item);
+          image.onload = image.onerror = () => { item.done = true; };
+          image.src = url;
+          if (image.complete) item.done = true;
+        }
+        initialImages.add(imagePreparation.get(url));
+      }
+    }
+    pumpVideos();
+    const until = performance.now() + 3500;
+    function revealWhenReady() {
+      if (epoch !== renderEpoch) return;
+      const ready = avatars.every(img => img.complete) && [...initialImages].every(item => item.done) &&
+        covers.every(cover => {
+          if (!cover.dataset.video) return true;
+          const video = cover.querySelector("video");
+          return video && (video.readyState >= 2 || video.error);
+        });
+      if (ready || performance.now() >= until || document.hidden) {
+        root.dataset.preparing = "false";
+      } else setTimeout(revealWhenReady, 80);
+    }
+    revealWhenReady();
+  }
+
   function render(input) {
     const clean = input.filter(p => p && typeof p.username === "string" && /^[a-z0-9][a-z0-9_-]{2,31}$/.test(p.username)).slice(0,18)
       .map(p => ({...p, publicUrl: "/u/" + encodeURIComponent(p.username)}));
@@ -135,6 +182,9 @@
     const key = JSON.stringify(clean);
     if (key === renderedKey) return;
     renderedKey = key;
+    const epoch = ++renderEpoch;
+    root.dataset.preparing = "true";
+    const fragment = document.createDocumentFragment();
     mediaObserver?.disconnect();
     pendingVideos.clear();
     rows.querySelectorAll("video").forEach(video => {video.pause();video.removeAttribute("src");video.load()});
@@ -170,10 +220,11 @@
       track.style.setProperty("--gallery-seconds", `${Math.max(40, cards.length * 8) + r * 4}s`);
       track.style.setProperty("--i", String(r));
       track.style.setProperty("--gallery-copies", String(copies));
-      rows.append(track);
+      fragment.append(track);
     }
+    rows.append(fragment);
     root.hidden = false;
-    pumpVideos();
+    prepareVisibleWall(epoch);
   }
 
   async function load() {
@@ -184,7 +235,7 @@
     if (!window.IwtxzBackend?.isConfigured?.()) return;
     const profiles = await window.IwtxzBackend.listPublishedProfiles(18);
     if (profiles.length) {
-      render(profiles);
+      if (!renderedKey) render(profiles);
       try { localStorage.setItem(cacheKey,JSON.stringify({at:Date.now(),profiles})); } catch {}
     }
   }
