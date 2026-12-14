@@ -279,3 +279,8 @@ body:has(script[data-profile="iwtlu"]) .iwtxz-name-row .name-text:not(.iwtxz-gra
   .iwtxz-discord-details-avatar {width:100%;height:100%}
   .iwtxz-discord-game-grid {gap:8px}
 }
+
+/* Live Discord activity is distinct from manually curated game collections. */
+.iwtxz-discord-live-heading {display:flex;align-items:center;gap:7px}
+.iwtxz-discord-live-heading::before {content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#23a55a;box-shadow:0 0 8px #23a55a55}
+.iwtxz-discord-live-note {margin:5px 0 0;color:#a6a6ab;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
