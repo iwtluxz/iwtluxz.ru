@@ -1,97 +1,98 @@
 (() => {
   'use strict';
-  const shared = [
-    {
-      "title": "Неоновый переулок",
-      "tags": "япония город ночь токио neon japan",
-      "url": "https://i.pinimg.com/originals/86/6e/71/866e713206d0d5d7f81d14fa331330e4.jpg"
-    },
-    {
-      "title": "Холодные волны",
-      "tags": "море океан вода sea",
-      "url": "https://i.pinimg.com/564x/24/19/2e/24192ec57ee933295af1a855ae1034f6.jpg"
-    },
-    {
-      "title": "Ликорис",
-      "tags": "цветы красный тёмный red",
-      "url": "https://i.pinimg.com/736x/30/4a/f0/304af0efd07affa1a9aba419225e2766.jpg"
-    },
-    {
-      "title": "Цветение",
-      "tags": "цветы лето природа",
-      "url": "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
-    },
-    {
-      "title": "После дождя",
-      "tags": "машина bmw ночь город",
-      "url": "https://i.pinimg.com/originals/d1/53/43/d15343828fa859970b51e452aac325ca.jpg"
-    },
-    {
-      "title": "Отражение",
-      "tags": "горы зима снег озеро",
-      "url": "https://i.pinimg.com/736x/86/02/28/860228b3c271107a54b807685ee6ef14.jpg"
-    },
-    {
-      "title": "Тихий час",
-      "tags": "кот коты сон милые cats",
-      "url": "https://i.pinimg.com/736x/4f/dc/a7/4fdca75c0c0069a6b32877359a52d524.jpg"
-    },
-    {
-      "title": "iwtxz",
-      "tags": "аватар профиль",
-      "url": "https://iwtxz.su/img/mainavatar.gif"
-    },
-    {
-      "title": "За облаками",
-      "tags": "небо звёзды ночь sky",
-      "url": "https://i.pinimg.com/736x/0a/f7/4a/0af74a0002f1eb4ad756010a5fb0fa9c.jpg"
-    },
-    {
-      "title": "В тумане",
-      "tags": "туман лес деревья природа",
-      "url": "https://i.pinimg.com/originals/e7/52/1b/e7521b034e79345f1917cc730705b47f.jpg"
-    },
-    {
-      "title": "Сакура",
-      "tags": "город пиксели япония аниме",
-      "url": "https://i.pinimg.com/videos/thumbnails/originals/20/19/da/2019dab65399699bfcfe1b771c8b1f38.0000000.jpg"
-    },
-    {
-      "title": "Фазы луны",
-      "tags": "космос луна чёрный moon",
-      "url": "https://i.pinimg.com/736x/e4/74/ac/e474ac775ddb7c66c7ae9a050d88949b.jpg"
-    },
-    {
-      "title": "Закат",
-      "tags": "горы снег зима",
-      "url": "https://i.pinimg.com/736x/4d/09/cd/4d09cdcda502c420acc5cd00b43a17e1.jpg"
-    },
-    {
-      "title": "В дыму",
-      "tags": "машина bmw авто чёрный",
-      "url": "https://i.pinimg.com/originals/d3/74/66/d37466eef7979d6c1000def608e632a2.jpg"
-    },
-    {
-      "title": "Глубина",
-      "tags": "море океан волны вода",
-      "url": "https://i.pinimg.com/736x/43/14/f0/4314f0fa24b9ff5e7f1eaf564085ae9c.jpg"
-    },
-    {
-      "title": "Первый снег",
-      "tags": "зима снег сказка",
-      "url": "https://i.pinimg.com/736x/d3/9f/8e/d39f8e2054c0ea2063e186415aea1078.jpg"
-    },
-    {
-      "title": "Котёнок",
-      "tags": "кот рисунок милые",
-      "url": "https://i.pinimg.com/736x/71/48/37/7148375c130014a25a86aed2a90b4ec7.jpg"
-    },
-    {
-      "title": "Лунный свет",
-      "tags": "луна облака минимализм",
-      "url": "https://i.pinimg.com/564x/bd/79/ed/bd79edacb25bf8d1b2784d644a006754.jpg"
+  // Only public Pinterest profile widgets. No visitor session or API keys.
+  const sources = {
+    unsplash: 'фото природа пейзаж горы обои фотография',
+    wallpaperscraft: 'обои заставки фон',
+    behance: 'дизайн графика искусство арт',
+    giphy: 'анимация стикеры',
+    bmw: 'машина автомобили бмв авто',
+    pinterest: 'идеи вдохновение эстетика',
+    dribbble: 'иллюстрация рисунок дизайн',
+    archdigest: 'дом архитектура интерьер',
+    natgeo: 'природа путешествия животные',
+    crunchyroll: 'аниме манга',
+    animeart: 'аниме арт манга',
+    wallpaperflare: 'обои фон заставки',
+    tenor: 'анимация реакции'
+  };
+  let shared = [], loading = false, missing = 0, refreshed = 0;
+  let activeRequest, poll, limit = 36, results = [];
+  function cleanText(value) {
+    return typeof value === 'string' ? value.replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim().slice(0,320) : '';
+  }
+  function publicPin(pin, author) {
+    const id = String(pin?.id || '');
+    if (!/^\d{5,24}$/.test(id)) return;
+    const pics = Object.values(pin.images || {}).filter(pic =>
+      typeof pic?.url === 'string' && /^https:\/\/i\.pinimg\.com\/[a-z0-9._/-]+\.(?:png|webp|gif|jpe?g|avif)$/i.test(pic.url));
+    const gif = pics.find(pic => /\.gif$/i.test(pic.url));
+    const pic = gif || pin.images?.['736x'] || pin.images?.['564x'] || pics[0];
+    if (!pic || !pics.includes(pic)) return;
+    const text = cleanText(pin.description || pin.title || pin.grid_title);
+    const board = cleanText(pin.board?.name);
+    const title = text.split(/[#|]/)[0].trim() || board || '@'+author;
+    return {id, author, title, tags:[text,board,author,sources[author]].join(' '),
+      url:pic.url, video:!!pin.is_video && !gif,
+      ratio: Math.max(.45,Math.min(2,Number(pic.width)/Number(pic.height)||.8))};
+  }
+  async function loadProfile(author, signal) {
+    const res = await fetch('https://widgets.pinterest.com/v3/pidgets/users/'+author+'/pins/', {
+      credentials:'omit', referrerPolicy:'no-referrer',signal,cache:'no-cache'
+    });
+    if (!res.ok) throw Error('Widget unavailable');
+    const data = (await res.json()).data;
+    const items = data.pins.slice(0,50).map(pin=>publicPin(pin,author)).filter(Boolean);
+    if (!items.length) throw Error('Empty widget');
+    return items;
+  }
+  function mix(groups) {
+    const ids = new Set(), urls = new Set(), items = [];
+    for (let i=0;i<50;i++) for (const list of groups.values()) {
+      const pin = list[i];
+      if (!pin || ids.has(pin.id) || urls.has(pin.url)) continue;
+      items.push(pin); ids.add(pin.id); urls.add(pin.url);
     }
-  ];
+    return items;
+  }
+  const profiles = new Map();
+  async function updateFeed(force=false) {
+    if (loading || panel.hidden || document.hidden || (!force && Date.now()-refreshed<300000)) return;
+    const request = activeRequest = new AbortController();
+    const timer = setTimeout(()=>request.abort(),15000);
+    loading = true;
+    syncStatus();
+    const authors = Object.keys(sources);
+    const next = new Map();
+    async function worker() {
+      while (authors.length && !request.signal.aborted) {
+        const author = authors.shift();
+        try {
+          const items = await loadProfile(author, request.signal);
+          if (request!==activeRequest) return;
+          next.set(author,items);
+          if (!shared.length) {
+            shared = items;
+            render();
+          }
+        } catch { /* Retain the last good response for this profile. */ }
+      }
+    }
+    await Promise.all(Array.from({length:4},worker));
+    clearTimeout(timer);
+    if (request!==activeRequest) return;
+    loading = false;
+    missing = Object.keys(sources).length-next.size;
+    if (next.size) refreshed = Date.now();
+    for (const author of Object.keys(sources)) {
+      if(next.has(author)) profiles.set(author,next.get(author));
+    }
+    const mixed = mix(profiles);
+    if (mixed.length && (force || mixed.length!==shared.length || mixed.some((x,i)=>x.id!==shared[i]?.id))) {
+      shared = mixed;
+      render();
+    } else syncStatus();
+  }
   const header = document.querySelector('.topbar');
   const account = document.getElementById('accountControls');
   if (!header || !account || document.getElementById('mediaCatalog')) return;
@@ -109,13 +110,14 @@
   panel.innerHTML = `
     <div class="media-tools">
       <label class="media-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-        <input type="search" aria-label="Поиск по каталогу" placeholder="Поиск по названию и тегам"></label>
+        <input type="search" aria-label="Поиск по каталогу" placeholder="Поиск по ленте Pinterest"></label>
       <div class="media-filters" role="group" aria-label="Фильтры">
         <button aria-pressed="true">Все</button><button>Фото</button><button>GIF</button><button>Видео</button><button>Мои</button>
       </div>
       <button class="media-action media-primary">＋ Добавить</button>
     </div>
-    <p role="status"></p><div class="media-grid"></div>
+    <div class="media-info"><p role="status"></p><button class="media-reload">Обновить</button></div>
+    <div class="media-grid"></div><button class="media-action media-more" hidden>Показать ещё</button>
     <dialog aria-labelledby="mediaTitle"><button class="media-close" aria-label="Закрыть">✕</button><h2 id="mediaTitle"></h2><div class="media-detail"></div></dialog>`;
   header.after(panel);
   const find = s => panel.querySelector(s);
@@ -147,8 +149,18 @@
         mine = JSON.parse(localStorage.getItem(key) || '[]').filter(x =>
           x && typeof x.title === 'string' && typeof x.tags === 'string' && kind(x.url));
       } catch { mine = []; }
+      limit=36;
       render();
-    } else grid.replaceChildren();
+      updateFeed();
+      clearInterval(poll);
+      poll=setInterval(()=>updateFeed(),300000);
+    } else {
+      clearInterval(poll);
+      activeRequest?.abort();
+      activeRequest=null;
+      loading=false;
+      grid.replaceChildren();
+    }
     window.scrollTo(0,0);
   }
   nav.children[0].onclick = () => showCatalog(true);
@@ -175,26 +187,50 @@
     el.src = item.url;
     return el;
   }
+  const more=find('.media-more'), reload=find('.media-reload');
+  reload.onclick = ()=>updateFeed(true);
+  document.addEventListener('visibilitychange',()=>updateFeed());
+  function syncStatus() {
+    reload.disabled=loading;
+    reload.hidden=filter===4;
+    if(filter===4) {
+      status.textContent=mine.length?'Мои · '+results.length:'Здесь появятся твои материалы. Нажми «Добавить».';
+      return;
+    }
+    const label = results.length ? 'Pinterest · '+results.length+' пинов' :
+      !shared.length ? 'Лента Pinterest недоступна. Попробуй обновить.' :
+      filter===2 ? 'В ленте сейчас нет прямых GIF. Можно добавить свой.' :
+      'Нет совпадений. Попробуй другой запрос или фильтр.';
+    status.textContent=loading && !shared.length?'Загружаем Pinterest…':
+      label+(loading?' · обновляем…':missing && shared.length?' · часть источников недоступна':'');
+  }
+  function typeOf(item) { return item.video ? 3 : kind(item.url); }
   function render() {
     filters.forEach((b,i) => b.setAttribute('aria-pressed',String(i === filter)));
     const terms = normalize(search.value).split(/\s+/);
-    const list = (filter === 4 ? mine : [...mine,...shared]).filter(item => {
-      const type = kind(item.url);
+    results = (filter === 4 ? mine : shared).filter(item => {
+      const type = typeOf(item);
       const text = normalize([item.title,item.tags,['','фото картинка','gif гиф','видео video'][type]].join(' '));
       return (!filter || filter === 4 || filter === type) && terms.every(t => text.includes(t));
     });
-    status.textContent = list.length ? 'Найдено · ' + list.length :
-      filter === 4 && !mine.length ? 'Здесь появятся твои материалы. Нажми «Добавить».' : 'Ничего не найдено. Попробуй другой запрос или фильтр.';
+    syncStatus();
     grid.replaceChildren();
-    for (const item of list) {
+    appendPage(0);
+  }
+  function appendPage(start) {
+    more.hidden=limit>=results.length;
+    const batch=document.createElement('div');
+    batch.className='media-batch';
+    for (const item of results.slice(start,limit)) {
       const card = document.createElement('button');
       card.className = 'media-card';
       const el = media(item,false), label = document.createElement('strong');
       label.textContent = item.title;
+      if(item.ratio) el.style.aspectRatio=String(item.ratio);
       card.append(el,label);
-      if (kind(item.url) !== 1) {
+      if (typeOf(item) !== 1) {
         const badge = document.createElement('small');
-        badge.textContent = kind(item.url) === 3 ? '▶ Видео' : 'GIF';
+        badge.textContent = typeOf(item) === 3 ? '▶ Видео' : 'GIF';
         card.append(badge);
       }
       el.onerror = () => { label.textContent = item.title + ' · недоступно'; card.style.minHeight = '130px'; };
@@ -203,11 +239,23 @@
         card.onpointerleave = () => el.pause();
       }
       card.onclick = () => preview(item);
-      grid.append(card);
+      batch.append(card);
     }
+    if(batch.childElementCount) grid.append(batch);
   }
-  filters.forEach((b,i) => b.onclick = () => { filter = i; render(); });
-  search.oninput = render;
+  more.onclick=()=>{
+    if(more.hidden || panel.hidden)return;
+    const start=limit;
+    limit+=36;
+    appendPage(start);
+  };
+  if('IntersectionObserver' in window) {
+    new IntersectionObserver(entries=>{
+      if(entries[0].isIntersecting)more.click();
+    },{rootMargin:'500px'}).observe(more);
+  }
+  filters.forEach((b,i) => b.onclick = () => { filter = i; limit=36; render(); });
+  search.oninput = ()=>{limit=36;render();};
   find('.media-close').onclick = () => dialog.close();
   dialog.onclose = () => detail.replaceChildren();
   function save(items,notice) {
@@ -221,7 +269,7 @@
     find('h2').textContent = item.title;
     const el = media(item,true);
     const notice = document.createElement('p');
-    notice.textContent = item.tags;
+    notice.textContent = item.author ? 'Pinterest · @'+item.author+(item.video?' · Видео доступно в оригинальном пине':'') : item.tags;
     const actions = document.createElement('div');
     actions.className = 'media-actions';
     detail.replaceChildren(el,notice,actions);
@@ -241,15 +289,16 @@
       input.dispatchEvent(new Event('input',{bubbles:true}));
       document.querySelector('[data-section="'+(target === 'avatar' ? 'profile' : 'appearance')+'"]')?.click();
     }
-    const buttons = [action('На фон',()=>apply('background'))];
-    if (kind(item.url) !== 3) buttons.push(action('На аватар',()=>apply('avatar')));
+    const buttons = item.video ? [] : [action('На фон',()=>apply('background'))];
+    if (typeOf(item) !== 3) buttons.push(action('На аватар',()=>apply('avatar')));
     buttons.forEach(b => b.disabled = true);
     el.addEventListener(kind(item.url) === 3 ? 'loadedmetadata' : 'load',()=>buttons.forEach(b => b.disabled = false));
     el.onerror = () => { notice.textContent = 'Файл недоступен по этой ссылке.'; };
     if (mine.includes(item)) action('Удалить из моих',()=>save(mine.filter(x=>x!==item),notice));
+    if (item.id && !mine.some(x=>x.url===item.url)) action('В мои',()=>save([item,...mine],notice));
     const link = document.createElement('a');
-    link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    link.textContent = 'Оригинал ↗';
+    link.href = /^\d{5,24}$/.test(item.id) ? 'https://www.pinterest.com/pin/'+item.id+'/' : item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.textContent = item.id ? (item.video ? 'Смотреть в Pinterest ↗' : 'Пин в Pinterest ↗') : 'Оригинал ↗';
     actions.append(link);
     dialog.showModal();
   }
@@ -268,7 +317,7 @@
       const item = {url:data.get('url').trim(),title:data.get('titleText').trim(),tags:data.get('tags').trim()};
       if (!kind(item.url)) { notice.textContent = 'Нужна прямая HTTPS-ссылка на файл, а не страница пина. В Pinterest открой картинку и скопируй адрес изображения.'; return; }
       if (!item.title) { notice.textContent = 'Укажи название.'; return; }
-      if ([...mine,...shared].some(x=>x.url===item.url)) { notice.textContent = 'Такая ссылка уже есть.'; return; }
+      if (mine.some(x=>x.url===item.url)) { notice.textContent = 'Такая ссылка уже есть.'; return; }
       const el = media(item,true);
       const submit = form.querySelector('button');
       submit.disabled = true;
