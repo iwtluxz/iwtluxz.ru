@@ -57,7 +57,10 @@ jobs:
                       relative = item.relative_to(release)
                       assert not item.is_symlink(), "Unexpected symlink in static release"
                       assert item.is_dir() or item.is_file(), "Unexpected special file in static release"
-                      assert not any(part.startswith(".") for part in relative.parts), "Unexpected hidden file in static release"
+                      # Match build-static.mjs: .nojekyll is a legitimate public file.
+              # Never package other dotfiles (including deployment metadata).
+              if relative.as_posix() != ".nojekyll" and any(part.startswith(".") for part in relative.parts):
+                  continue
                       info = archive.gettarinfo(str(item), arcname="./" + relative.as_posix())
                       if relative.as_posix() == "winter-cabinet.css":
                           data = css
