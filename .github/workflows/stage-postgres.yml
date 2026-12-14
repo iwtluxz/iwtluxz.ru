@@ -1,0 +1,105 @@
+name: Verify isolated PostgreSQL snapshot
+on:
+  push:
+    branches: [migration/iwtxz-stage]
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare temporary PostgreSQL
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          npm ci --ignore-scripts --prefix ops/postgres --no-audit --no-fund
+          mkdir -m700 "$RUNNER_TEMP/iw"
+          cd "$RUNNER_TEMP/iw"
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          initdb -D cluster -E UTF8 --locale=C -U postgres --auth-local=trust --auth-host=reject >/dev/null
+          pg_ctl -D cluster -l pg.log -o "-h '' -k $PWD" start
+          createdb -h "$PWD" -U postgres iwtxz_stage
+      - name: Copy from read-only snapshot and verify
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          export PGHOST="$RUNNER_TEMP/iw" PGUSER=postgres PGDATABASE=iwtxz_stage
+          export MEDIA_STAGE="$PGHOST/media"
+          node ops/postgres/import.mjs
+          cd "$PGHOST"
+          /usr/lib/postgresql/16/bin/pg_dump -Fc --no-owner -f stage.dump
+          /usr/lib/postgresql/16/bin/pg_ctl -D cluster stop
+          sha256sum stage.dump media.manifest.json > SHA256SUMS
+          find media -type f -print0 | sort -z | xargs -0 -r sha256sum >> SHA256SUMS
+      - name: Configure verified SSH
+        env:
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          test -n "$VPS_SSH_KEY_B64" || { echo "::error::Add the VPS_SSH_KEY_B64 repository secret"; exit 1; }
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts"
+          ssh-keygen -y -f "$HOME/.ssh/id_ed25519" >/dev/null
+          ssh-keygen -lf "$HOME/.ssh/known_hosts" -E sha256 |
+            grep -F 'SHA256:40WnHW+8qMCX9JWygLwLxLUPcTiO4fPkIJPoRDeUNMo'
+
+      - name: Restore into a private PostgreSQL cluster on the VPS
+        env:
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/iw"
+          remote="${VPS_USER}@13.141.51.11"
+          opts=(-o StrictHostKeyChecking=yes -o BatchMode=yes -o IdentitiesOnly=yes -i "$HOME/.ssh/id_ed25519")
+          dst=".iwtxz-stage-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          tar cf - stage.dump media media.manifest.json SHA256SUMS | ssh "${opts[@]}" "$remote" "umask 077 && mkdir -m700 '$dst' && cd '$dst' && tar xf - && sha256sum -c --quiet SHA256SUMS >/dev/null 2>&1"
+          ssh "${opts[@]}" "$remote" "cd '$dst' && bash -se" <<'REMOTE'
+          set -Eeuo pipefail
+          umask 077
+          echo 'Snapshot checksums verified on VPS'
+          mkdir runtime
+          cd runtime
+          apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null
+          for package in *.deb; do dpkg-deb -x "$package" .; done
+          export PATH="$PWD/usr/lib/postgresql/16/bin:$PATH"
+          export LD_LIBRARY_PATH="$PWD/usr/lib/x86_64-linux-gnu"
+          cd ..
+          export PGHOST="$PWD" PGUSER=postgres
+          initdb -D data --locale=C -E UTF8 -U postgres --auth-local=trust --auth-host=reject >init.log
+          printf "listen_addresses = ''\nunix_socket_directories = '%s'\nunix_socket_permissions = 0700\n" "$PWD" >>data/postgresql.conf
+          pg_ctl -D data -l postgres.log start
+          trap 'pg_ctl -D data stop' EXIT
+          psql -X -d postgres -v ON_ERROR_STOP=1 -c 'create role anon nologin; create role authenticated nologin; create role service_role nologin;'
+          createdb iwtxz_stage
+          pg_restore -d iwtxz_stage -e --no-owner --single-transaction stage.dump 2>restore.log
+          psql -XAt -d iwtxz_stage -v ON_ERROR_STOP=1 <<'SQL' > counts
+          select schemaname||'.'||tablename from pg_tables where schemaname in ('public','private','auth','storage') order by 1;
+          SQL
+          python3 - <<'PY'
+          import json,subprocess
+          def query(s):
+              return subprocess.check_output(['psql','-XAt','-d','iwtxz_stage','-v','ON_ERROR_STOP=1','-c',s],text=True).strip()
+          manifest=json.load(open('media.manifest.json'))
+          for table,count in manifest['tables'].items():
+              assert table in open('counts').read().splitlines()
+              assert query('select count(*) from '+table)==count
+          assert query("select count(*) from public.profile_accounts where (username='iwtlu')<>(profile_uid is null)")=='0'
+          assert query("select count(*) from public.profile_published p join public.profile_accounts a using(user_id) where p.settings->>'profileUid' is distinct from a.profile_uid::text")=='0'
+          print('Database counts, developer exception and public UIDs verified')
+          PY
+          REMOTE
