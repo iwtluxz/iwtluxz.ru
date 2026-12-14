@@ -77,7 +77,7 @@
       }
       pumpVideos();
     }
-  }, { rootMargin: "180px" }) : null;
+  }, { rootMargin: "80px" }) : null;
 
   function card(profile) {
     const link = document.createElement("a");
@@ -194,7 +194,10 @@
       if (enabled && video.parentElement.dataset.visible === "true") video.play()?.catch?.(() => {});
       else video.pause();
     }
-    if (enabled) pumpVideos();
+    if (enabled) {
+      for (const cover of rows.querySelectorAll('.gallery-cover[data-video][data-visible="true"]')) if (!cover.querySelector("video")) pendingVideos.add(cover);
+      pumpVideos();
+    }
   }
   document.addEventListener("visibilitychange",syncPlayback);
   new MutationObserver(syncPlayback).observe(document.body,{attributes:true,attributeFilter:["class"]});
