@@ -308,7 +308,10 @@
       const panel = get(".iwtxz-discord-details-panel");
       panel.setAttribute("aria-labelledby", `iwtxz-discord-tab-${detailsTab}`);
       get(".iwtxz-discord-details-copy").hidden = !username;
-      const renderKey = JSON.stringify([detailsTab, detailsExpanded, settings.discordFavoriteGame, settings.discordGames, settings.discordFavoriteGames, settings.discordWishlist, settings.discordActivityNote, nodes.discordActivity?.textContent]);
+      // Only show activities already permitted by the user's Discord sync and activity preferences.
+      const liveActivity = settings.discordSync === true && settings.discordShowActivity !== false && profile && profile.status !== "offline" ? profile.activity : null;
+      const liveGame = liveActivity?.type === 0 && text(liveActivity.name, 80).trim() ? text(liveActivity.name, 80).trim() : "";
+      const renderKey = JSON.stringify([detailsTab, detailsExpanded, settings.discordFavoriteGame, settings.discordGames, settings.discordFavoriteGames, settings.discordWishlist, settings.discordActivityNote, nodes.discordActivity?.textContent, liveActivity]);
       if (renderKey === detailsRenderKey) return;
       detailsRenderKey = renderKey;
       panel.replaceChildren();
@@ -359,18 +362,41 @@
         }
         panel.append(widget); return true;
       }
+      function addLiveGame() {
+        if (!liveGame) return false;
+        const widget = document.createElement("section"); widget.className = "iwtxz-discord-widget iwtxz-discord-live-game";
+        const heading = document.createElement("h4"); heading.className = "iwtxz-discord-live-heading"; heading.textContent = "Сейчас играет";
+        const row = document.createElement("div"); row.className = "iwtxz-discord-game";
+        const match = [settings.discordFavoriteGame, settings.discordGames, settings.discordFavoriteGames, settings.discordWishlist]
+          .flatMap(value => text(value, 4000).split(/\r?\n/))
+          .map(line => line.split("|")).find(parts => parts[0]?.trim().toLowerCase() === liveGame.toLowerCase());
+        const cover = asset(match?.[1]?.trim());
+        const placeholder = () => { const node = document.createElement("span"); node.className = "iwtxz-discord-game-placeholder"; node.textContent = "✦"; node.setAttribute("aria-hidden", "true"); return node; };
+        if (cover) {
+          const image = document.createElement("img"); image.alt = ""; image.src = cover;
+          image.addEventListener("error", () => image.replaceWith(placeholder()), {once:true}); row.append(image);
+        } else row.append(placeholder());
+        const body = document.createElement("div"); body.className = "iwtxz-discord-game-body";
+        const name = document.createElement("strong"); name.textContent = liveGame; body.append(name);
+        const description = [text(liveActivity.details, 100), text(liveActivity.state, 100)].filter(Boolean).join(" · ");
+        if (description) { const note = document.createElement("p"); note.className = "iwtxz-discord-live-note"; note.textContent = description; body.append(note); }
+        const source = document.createElement("p"); source.className = "iwtxz-discord-live-note"; source.textContent = "Автоматически из Discord"; body.append(source);
+        row.append(body); widget.append(heading,row); panel.append(widget); return true;
+      }
       let populated = false;
       if (detailsTab === "board") {
+        populated = addLiveGame() || populated;
         populated = addGames("Любимая игра", settings.discordFavoriteGame, 1, false) || populated;
         populated = addGames("Текущие игры", settings.discordGames, 5, false) || populated;
         populated = addGames("Мои любимые игры", settings.discordFavoriteGames, 20, true) || populated;
       } else if (detailsTab === "wishlist") populated = addGames("Игры в вишлисте", settings.discordWishlist, 20, true);
       else {
-        const activity = [nodes.discordActivity?.textContent || "", text(settings.discordActivityNote, 500)].filter(Boolean);
+        populated = addLiveGame() || populated;
+        const activity = [liveGame ? "" : nodes.discordActivity?.textContent || "", text(settings.discordActivityNote, 500)].filter(Boolean);
         for (const item of activity) {
           const paragraph = document.createElement("p"); paragraph.className = "iwtxz-discord-widget iwtxz-discord-details-activity"; paragraph.textContent = item; panel.append(paragraph);
         }
-        populated = activity.length > 0;
+        populated = activity.length > 0 || populated;
       }
       if (!populated) {
         const empty = document.createElement("p"); empty.className = "iwtxz-discord-details-empty";
