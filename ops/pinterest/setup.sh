@@ -30,21 +30,21 @@ if ! test -e profile/user.js; then
 fi
 chmod 700 browser.sh desktop.sh
 systemctl --user reset-failed iwtxz-pin-browser 2>/dev/null || true
-if ! test -x /usr/bin/xkbcomp; then
-  systemd-run --user --unit=iwtxz-pin-check -p MemoryMax=1200M -p CPUQuota=75% -p NoNewPrivileges=yes -p UMask=0077 -p RuntimeMaxSec=900 "$dir/browser.sh" -headless
-  sleep 15
-  if ! systemctl --user is-active iwtxz-pin-check; then
-    journalctl --user -u iwtxz-pin-check -n 15 --no-pager -o cat | grep -vE 'https?:|cookie|secret|token' | head -15 || true
-    exit 1
-  fi
-  test -e profile/prefs.js
-  echo 'Firefox headless profile ready; desktop requires system x11-xkb-utils'
-  if test "$HOME" = /home/deploy; then echo 'Standard deployment directory confirmed'; fi
-  exit 0
+test -x /usr/bin/xkbcomp || { echo "Install x11-xkb-utils first"; exit 1; }
+if systemctl --user is-active --quiet iwtxz-pin-check; then
+  systemctl --user stop iwtxz-pin-check
 fi
 systemd-run --user --unit=iwtxz-pin-browser -p MemoryMax=1200M -p CPUQuota=75% -p NoNewPrivileges=yes -p UMask=0077 -p RuntimeMaxSec=7200 "$dir/desktop.sh"
 sleep 10
 if ! systemctl --user is-active iwtxz-pin-browser; then tail -18 display.log; exit 1; fi
 test -S display.sock
 test -e profile/prefs.js
-echo 'Firefox process and profile confirmed'
+test -s view-code
+python3 - <<'PYTHON'
+import socket
+with socket.socket(socket.AF_UNIX) as s:
+    s.settimeout(4)
+    s.connect("display.sock")
+    assert s.recv(12).startswith(b"RFB ")
+PYTHON
+echo 'Firefox process, private VNC socket and profile confirmed' 
