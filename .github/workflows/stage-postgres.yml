@@ -35,6 +35,8 @@ jobs:
           umask 077
           export PGHOST="$RUNNER_TEMP/iw" PGUSER=postgres PGDATABASE=iwtxz_stage
           export MEDIA_STAGE="$PGHOST/media"
+          curl -fsS https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt -o "$PGHOST/ca.crt"
+          export NODE_EXTRA_CA_CERTS="$PGHOST/ca.crt"
           node ops/postgres/import.mjs
           cd "$PGHOST"
           /usr/lib/postgresql/16/bin/pg_dump -Fc --no-owner -f stage.dump
