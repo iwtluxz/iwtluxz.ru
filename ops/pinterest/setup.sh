@@ -34,7 +34,7 @@ if ! test -x /usr/bin/xkbcomp; then
   systemd-run --user --unit=iwtxz-pin-check -p MemoryMax=1200M -p CPUQuota=75% -p NoNewPrivileges=yes -p UMask=0077 -p RuntimeMaxSec=900 "$dir/browser.sh" -headless
   sleep 15
   if ! systemctl --user is-active iwtxz-pin-check; then
-    journalctl --user -u iwtxz-pin-check -n 15 --no-pager -o cat | grep -Ei 'error|failed|library|missing' | head -8 || true
+    journalctl --user -u iwtxz-pin-check -n 15 --no-pager -o cat | grep -vE 'https?:|cookie|secret|token' | head -15 || true
     exit 1
   fi
   test -e profile/prefs.js
