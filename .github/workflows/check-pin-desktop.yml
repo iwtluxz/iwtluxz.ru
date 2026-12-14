@@ -1,0 +1,54 @@
+name: Check private Firefox desktop lifetime
+on:
+  push:
+    branches:
+      - editor/consistent-layout-uid
+    paths:
+      - .github/workflows/check-pin-desktop.yml
+permissions:
+  contents: read
+concurrency:
+  group: iwtxz-site-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify desktop persistence and restart only if inactive
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          set -Eeuo pipefail
+          for n in 1 2 3; do
+            result=0
+            ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" 'bash -s' <<'CHECK' || result=$?
+          set -eu
+          cd "$HOME/.local/share/iwtxz-pinterest"
+          test "$HOME" = /home/deploy && echo 'Expected home confirmed'
+          loginctl show-user "$(id -u)" -p Linger
+          systemctl --user show iwtxz-pin-browser -p ActiveState -p SubState -p Result -p ExecMainStatus -p MemoryCurrent -p ActiveEnterTimestamp -p InactiveEnterTimestamp || true
+          journalctl --user -u iwtxz-pin-browser --no-pager -n 40 -o cat | grep -Ei 'killed|exit-code|oom|stopped|memory|terminated|core-dump|signal|timed out|failed with result' | grep -vE 'https?:|cookie|secret|token' | tail -10 || true
+          if ! systemctl --user is-active --quiet iwtxz-pin-browser; then
+            bash setup.sh
+          fi
+          test -s view-code && echo 'Private viewer code file exists'
+          test -S display.sock && echo 'Viewer socket exists'
+          systemctl --user is-active iwtxz-pin-browser
+          CHECK
+            if [ "$result" = 0 ]; then exit 0; fi
+            if [ "$result" != 255 ]; then exit "$result"; fi
+            sleep 7
+          done
+          exit 1
