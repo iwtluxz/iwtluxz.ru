@@ -33,19 +33,22 @@ jobs:
           set -Eeuo pipefail
           node --check login-gallery.js
           python3 - <<'PY'
-          import os, pathlib, shlex, subprocess, json
+          import os, pathlib, shlex, subprocess, json, time
           remote = r'''
-          import hashlib, io, os, pathlib, re, stat, sys, tarfile, tempfile, json
+          import hashlib, io, os, pathlib, re, stat, sys, tarfile, tempfile, json, subprocess
           sha = sys.argv[1]
           assert re.fullmatch(r"[0-9a-f]{40}", sha)
           release = pathlib.Path("/var/www/iwtxz-site/current").resolve(strict=True)
-          assert release == pathlib.Path("/var/www/iwtxz-site/releases/c956cfc8a8670b8212ef89b28aaf079c19e8d4e5-20261214T171535Z"), "Production release changed; refusing stale deployment"
           patches = {name: content.encode() for name,content in json.load(sys.stdin).items()}
           assert set(patches) == {"login-gallery.js","login-gallery.css"}
           assert b"videoSources" in patches["login-gallery.js"]
           assert b"iwtxz-column-in" in patches["login-gallery.css"]
           assert all((release / name).is_file() for name in patches)
           assert b'provider: "postgres"' in (release / "backend-config.js").read_bytes()
+          if release.name.startswith(sha+"-") and all((release / name).read_bytes() == data for name,data in patches.items()):
+              print("Requested release already installed; skipping redeployment",flush=True)
+              sys.exit(0)
+          assert release == pathlib.Path("/var/www/iwtxz-site/releases/c956cfc8a8670b8212ef89b28aaf079c19e8d4e5-20261214T171535Z"), "Production release changed; refusing stale deployment"
           digests = {name.encode():hashlib.sha256(data).hexdigest()[:12].encode() for name,data in patches.items()}
           pattern = rb'(login-gallery\.(?:js|css))(?:\?v=[a-zA-Z0-9_-]+)?(?=["\x27])'
           changed = 0
@@ -83,15 +86,26 @@ jobs:
               assert pathlib.Path("/var/www/iwtxz-site/current").resolve() == release
               os.chmod(temp, 0o600)
               os.replace(temp, destination)
-              print("Prepared release; changed stylesheet and cache references only")
+              print("Prepared release; changed stylesheet and cache references only",flush=True)
+              subprocess.run(["sudo","-n","/usr/local/sbin/iwtxz-site-deploy",sha],check=True)
+              current = pathlib.Path("/var/www/iwtxz-site/current").resolve(strict=True)
+              assert current.name.startswith(sha+"-")
+              assert all((current / name).read_bytes() == data for name,data in patches.items())
+              print("Installed gallery files verified on VPS",flush=True)
           finally:
               if os.path.exists(temp): os.unlink(temp)
           '''
           compile(remote, "remote_release.py", "exec")
-          args = ["ssh", "-i", os.path.expanduser("~/.ssh/id_ed25519"), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=20", "-o", "ServerAliveCountMax=6", os.environ["VPS_USER"]+"@"+os.environ["VPS_HOST"]]
+          args = ["ssh", "-i", os.path.expanduser("~/.ssh/id_ed25519"), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=25", "-o", "ServerAliveInterval=20", "-o", "ServerAliveCountMax=6", os.environ["VPS_USER"]+"@"+os.environ["VPS_HOST"]]
           sha = shlex.quote(os.environ["GITHUB_SHA"])
-          command = "python3 -c "+shlex.quote(remote)+" "+sha+" && test \"$(readlink -f /var/www/iwtxz-site/current)\" = /var/www/iwtxz-site/releases/c956cfc8a8670b8212ef89b28aaf079c19e8d4e5-20261214T171535Z && sudo -n /usr/local/sbin/iwtxz-site-deploy "+sha
-          subprocess.run(args + [command], input=json.dumps({name:pathlib.Path(name).read_text() for name in ["login-gallery.js","login-gallery.css"]}).encode(), check=True)
+          command = "python3 -c "+shlex.quote(remote)+" "+sha
+          payload = json.dumps({name:pathlib.Path(name).read_text() for name in ["login-gallery.js","login-gallery.css"]}).encode()
+          for attempt in range(3):
+              result = subprocess.run(args + [command], input=payload)
+              if result.returncode == 0: break
+              if result.returncode != 255 or attempt == 2: raise SystemExit(result.returncode)
+              print("SSH connection interrupted; retrying safely",flush=True)
+              time.sleep(8*(attempt+1))
           PY
           for asset in login-gallery.js login-gallery.css; do
             curl -fsS --connect-timeout 10 --max-time 20 --retry 2 --retry-delay 2 -H 'Cache-Control: no-cache' "https://iwtxz.su/$asset?hotfix=$GITHUB_SHA" -o "$RUNNER_TEMP/live-asset"
