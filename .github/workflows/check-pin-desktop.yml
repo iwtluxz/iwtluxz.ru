@@ -31,24 +31,37 @@ jobs:
           KNOWN_HOSTS
           chmod 600 "$HOME/.ssh/known_hosts"
           set -Eeuo pipefail
-          for n in 1 2 3; do
-            result=0
-            ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" 'bash -s' <<'CHECK' || result=$?
+
+          for phase in start verify; do
+            if [ "$phase" = verify ]; then sleep 22; fi
+            for n in 1 2 3; do
+              result=0
+              ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" "bash -s -- $phase" <<'CHECK' || result=$?
           set -eu
           cd "$HOME/.local/share/iwtxz-pinterest"
-          test "$HOME" = /home/deploy && echo 'Expected home confirmed'
+          test "$HOME" = /home/deploy
           loginctl show-user "$(id -u)" -p Linger
-          systemctl --user show iwtxz-pin-browser -p ActiveState -p SubState -p Result -p ExecMainStatus -p MemoryCurrent -p ActiveEnterTimestamp -p InactiveEnterTimestamp || true
-          journalctl --user -u iwtxz-pin-browser --no-pager -n 40 -o cat | grep -Ei 'killed|exit-code|oom|stopped|memory|terminated|core-dump|signal|timed out|failed with result' | grep -vE 'https?:|cookie|secret|token' | tail -10 || true
-          if ! systemctl --user is-active --quiet iwtxz-pin-browser; then
-            bash setup.sh
+          if [ "$1" = start ] && ! systemctl --user is-active --quiet iwtxz-pin-browser; then
+            systemctl --user reset-failed iwtxz-pin-browser 2>/dev/null || true
+            systemd-run --user --unit=iwtxz-pin-browser -p MemoryMax=1200M -p CPUQuota=75% -p NoNewPrivileges=yes -p UMask=0077 -p RuntimeMaxSec=7200 "$PWD/desktop.sh"
+            sleep 12
           fi
-          test -s view-code && echo 'Private viewer code file exists'
-          test -S display.sock && echo 'Viewer socket exists'
           systemctl --user is-active iwtxz-pin-browser
+          systemctl --user show iwtxz-pin-browser -p ActiveEnterTimestamp -p MainPID
+          test -s view-code
+          test -S display.sock
+          python3 - <<'PYTHON'
+          import socket
+          with socket.socket(socket.AF_UNIX) as s:
+              s.settimeout(4)
+              s.connect("display.sock")
+              assert s.recv(12).startswith(b'RFB ')
+          PYTHON
+          echo "$1: viewer socket answered and private code exists"
           CHECK
-            if [ "$result" = 0 ]; then exit 0; fi
-            if [ "$result" != 255 ]; then exit "$result"; fi
-            sleep 7
+              if [ "$result" = 0 ]; then break; fi
+              if [ "$result" != 255 ]; then exit "$result"; fi
+              sleep 5
+            done
+            if [ "$result" != 0 ]; then exit "$result"; fi
           done
-          exit 1
