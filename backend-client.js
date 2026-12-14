@@ -882,6 +882,10 @@
       const hasFeatures = (site.nicknameAnimation && site.nicknameAnimation !== "none") || (site.avatarDecoration && site.avatarDecoration !== "none") || newSocials.some(key => Boolean(site[key]));
       let settingsCapabilities;
       const loadCapabilities=()=>settingsCapabilities ||= Promise.resolve(getClient().rpc('builder_capabilities'));
+      if(Object.keys(site.profileBadgeColors||{}).length){
+        const capabilities=await loadCapabilities();
+        if(capabilities.data?.profileBadgeColors!==true)throw error(503,'Для сохранения цветов значков требуется обновление базы. Выбор остался в редакторе.','backend_features_update_required');
+      }
       if(Array.isArray(site.musicPlaylist)&&site.musicPlaylist.length){
         const capabilities=await loadCapabilities();
         if(capabilities.error||capabilities.data?.musicPlaylist!==true)throw error(503,'Для сохранения плейлиста нужно обновление базы 20261213_music_playlist.sql. Треки остались в редакторе.','backend_features_update_required');

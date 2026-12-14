@@ -163,7 +163,7 @@
     const recenter=options?.center===true||!old||old.width!==width||old.height!==height;
     const anchorX=recenter?width/2:((stage.scrollLeft||0)+old.available/2-Math.max(0,(old.available-old.width*old.scale)/2))/old.scale;
     const anchorY=recenter?height/2:((stage.scrollTop||0)+old.stageHeight/2)/old.scale;
-    const stageHeight=zoom==='fit'?Math.min(vertical,Math.max(320,height*scale)):vertical;
+    const stageHeight=zoom==='fit'?Math.min(vertical,height*scale):vertical;
     Object.assign(previewFrame.style,{width:`${width}px`,height:`${height}px`,transform:`scale(${scale})`,left:'0px'});
     Object.assign(canvas.style,{width:`${Math.ceil(width*scale)}px`,height:`${Math.ceil(height*scale)}px`});
     stage.style.height=`${Math.ceil(stageHeight)}px`;
@@ -176,7 +176,7 @@
     $('#previewResolution').textContent=`${width} × ${height} · ${Math.round(scale*100)}%`;
   }
   function rememberPreview(){
-    try{window.localStorage?.setItem('iwtxz:preview-view',JSON.stringify({viewport:$('#previewViewport').value,zoom:$('#previewZoom').value}));}catch{}
+    try{window.localStorage?.setItem('iwtxz:preview-view-v2',JSON.stringify({viewport:$('#previewViewport').value,zoom:$('#previewZoom').value}));}catch{}
   }
   function expandPreview(enabled){
     previewExpanded=Boolean(enabled);$('.preview-panel')?.classList.toggle('is-expanded',previewExpanded);document.body.classList.toggle('preview-expanded',previewExpanded);
@@ -241,10 +241,11 @@
   for(const [id,key] of [['layoutGridStep','step'],['layoutGridColor','color'],['layoutGridOpacity','opacity']])$('#'+id).value=gridSettings[key];
   ['layoutGridVisible','layoutGridSnap','layoutCenterLines','layoutGridStep','layoutGridColor','layoutGridOpacity'].forEach(id=>$('#'+id).addEventListener('input',updateGrid));
   try{
-    const saved=JSON.parse(window.localStorage?.getItem('iwtxz:preview-view')||'null');
+    const saved=JSON.parse(window.localStorage?.getItem('iwtxz:preview-view-v2')||'null');
     if(saved&&['1280x800','1920x1080','390x844','window'].includes(saved.viewport)&&['fit','0.5','0.75','1','1.25','1.5'].includes(saved.zoom)){$('#previewViewport').value=saved.viewport;$('#previewZoom').value=saved.zoom;}
-    else if((window.innerWidth||1280)<=660){$('#previewViewport').value='390x844';$('#previewZoom').value='1';}
+    else {$('#previewViewport').value='window';$('#previewZoom').value='fit';}
   }catch{}
+  $('#previewJump')?.addEventListener('click',()=>expandPreview(true));
   $('#previewViewport').addEventListener('change',()=>{rememberPreview();resizePreview({center:true});});
   $('#previewZoom').addEventListener('change',()=>{rememberPreview();resizePreview();});
   $('#previewCenter').addEventListener('click',()=>resizePreview({center:true}));
@@ -348,14 +349,23 @@
     optionFields.forEach((key) => { site[key] = $("#" + key).value; });
     boolFields.forEach((key) => { site[key] = $("#" + key).checked; });
     site.descriptionColor = $("#descriptionColorEnabled").checked ? $("#descriptionColor").value : "";
+    site.profileBadgeColors = Object.fromEntries(all('[data-badge-color]').filter(el=>el.value!=='#ffffff').map(el=>[el.dataset.badgeColor,el.value]));
     site.profileBadges = all("[data-profile-badge]:checked").map((input) => input.dataset.profileBadge).filter((badge) => decorativeBadges.has(badge));
     site.discordBadges = window.IwtxzDiscordBadgePicker?.readSelected?.() || currentSite.discordBadges || [];
     site.musicPlaylist=window.IwtxzMusicPlaylist?.normalize(site.musicPlaylist) || site.musicPlaylist || [];
     return site;
   }
 
+  for(const picker of all('[data-badge-color]')){
+    picker.addEventListener('input',()=>{
+      const row=picker.closest('.badge-choice');
+      row.style.setProperty('--badge-color',picker.value);
+      row.querySelector('input[type=checkbox]').checked=true;
+    });
+  }
+
   function snapshot(site) {
-    return JSON.stringify(Object.fromEntries([...textFields, ...numberFields, ...optionFields, ...boolFields, ...assetFields, "descriptionColor", "profileBadges", "discordBadges", "discordHiddenBadges", "objectPositions", "layoutVersion", "musicPlaylist"].map((key) => [key, key==='objectPositions'?normalizePositions(site[key]):site[key]])));
+    return JSON.stringify(Object.fromEntries([...textFields, ...numberFields, ...optionFields, ...boolFields, ...assetFields, "descriptionColor", "profileBadges", "profileBadgeColors", "discordBadges", "discordHiddenBadges", "objectPositions", "layoutVersion", "musicPlaylist"].map((key) => [key, key==='objectPositions'?normalizePositions(site[key]):site[key]])));
   }
 
   function writeEditor(site) {
@@ -369,6 +379,10 @@
     boolFields.forEach((key) => { $("#" + key).checked = Boolean(currentSite[key]); });
     $("#descriptionColorEnabled").checked = Boolean(currentSite.descriptionColor);
     $("#descriptionColor").value = currentSite.descriptionColor || "#f5f5f7";
+    all('[data-badge-color]').forEach(el=>{
+      el.value=currentSite.profileBadgeColors?.[el.dataset.badgeColor] || '#ffffff';
+      el.closest('.badge-choice').style.setProperty('--badge-color',el.value);
+    });
     const badges = new Set(Array.isArray(currentSite.profileBadges) ? currentSite.profileBadges : []);
     all("[data-profile-badge]").forEach((input) => { input.checked = badges.has(input.dataset.profileBadge); });
     all("[data-asset-url]").forEach((field) => { field.value = /^https:\/\//i.test(currentSite[field.dataset.assetUrl] || "") ? currentSite[field.dataset.assetUrl] : ""; });
@@ -496,8 +510,6 @@
     else $("#pageAddress").removeAttribute("href");
     $("#pageAddress").setAttribute("aria-disabled", String(!currentSite.publishedAt));
     $("#copyAddress").disabled = !currentSite.publishedAt;
-    $("#publishedBanner").classList.toggle("hidden", !currentSite.publishedAt);
-    $("#openProfileTop").href = url;
     $("#openProfile").href = url;
     $("#openProfile").classList.toggle("hidden", !currentSite.publishedAt);
     $("#publishedStatus").textContent = currentSite.publishedAt
@@ -632,8 +644,6 @@
     writeEditor(defaults);
     $("#pageAddress").textContent = "";
     $("#pageAddress").removeAttribute("href");
-    $("#openProfileTop").removeAttribute("href");
-    $("#publishedBanner").classList.add("hidden");
     $("#accountName").textContent = "";
     $("#accountLevel").textContent = "Уровень · —";
     $("#openProfile").removeAttribute("href");
@@ -777,6 +787,8 @@
     Object.assign(labels, { discordDetails: "подробный профиль Discord", discordBio: "биографию Discord", discordPanelColor: "цвет Discord-профиля", discordGames: "карточки игр", discordFavoriteGame: "любимую игру", discordFavoriteGames: "любимые игры", discordWishlist: "вишлист", discordMemberSince: "дату профиля", discordIntegrations: "интеграции", discordActivityNote: "описание активности" });
     const lost=Object.keys(labels).filter(key=>Object.hasOwn(data.site||{},key)||site[key]!==defaults[key]).filter(key=>data.site?.[key]!==site[key]);
     if(JSON.stringify(data.site?.discordBadges||[])!==JSON.stringify(site.discordBadges||[]))lost.push('discordBadges');
+    if([...decorativeBadges].some(id=>(site.profileBadgeColors?.[id]||'#ffffff')!==(data.site?.profileBadgeColors?.[id]||'#ffffff')))lost.push('profileBadgeColors');
+    labels.profileBadgeColors='цвета значков';
     labels.discordBadges='значки Discord';
     if(JSON.stringify(window.IwtxzMusicPlaylist?.normalize(data.site?.musicPlaylist)||[])!==JSON.stringify(site.musicPlaylist||[]))lost.push("musicPlaylist");
     labels.musicPlaylist="плейлист";
