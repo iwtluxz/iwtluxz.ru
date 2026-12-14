@@ -40,11 +40,11 @@ jobs:
           sha = sys.argv[1]
           assert re.fullmatch(r"[0-9a-f]{40}", sha)
           release = pathlib.Path("/var/www/iwtxz-site/current").resolve(strict=True)
-          assert release == pathlib.Path("/var/www/iwtxz-site/releases/bb2617e0d33766103cf7730d3bc6b10a6764a911-20261214T132337Z"), "Production release changed; refusing stale deployment"
+          assert release == pathlib.Path("/var/www/iwtxz-site/releases/f742c5d20518728dd19e11f60eb492236c918971-20261214T154306Z"), "Production release changed; refusing stale deployment"
           patches = {name: content.encode() for name,content in json.load(sys.stdin).items()}
           assert set(patches) == {"profile-customization.css","profile-customization.js"}
           assert b"Discord profile modal" in patches["profile-customization.css"]
-          assert b"detailsRenderKey" in patches["profile-customization.js"]
+          assert b"addLiveGame" in patches["profile-customization.js"]
           assert all((release / name).is_file() for name in patches)
           assert b'provider: "postgres"' in (release / "backend-config.js").read_bytes()
           digests = {name.encode():hashlib.sha256(data).hexdigest()[:12].encode() for name,data in patches.items()}
@@ -91,7 +91,7 @@ jobs:
           compile(remote, "remote_release.py", "exec")
           args = ["ssh", "-i", os.path.expanduser("~/.ssh/id_ed25519"), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=15", os.environ["VPS_USER"]+"@"+os.environ["VPS_HOST"]]
           subprocess.run(args + ["python3 -c "+shlex.quote(remote)+" "+shlex.quote(os.environ["GITHUB_SHA"])], input=json.dumps({name:pathlib.Path(name).read_text() for name in ["profile-customization.css","profile-customization.js"]}).encode(), check=True)
-          subprocess.run(args + ["test \"$(readlink -f /var/www/iwtxz-site/current)\" = /var/www/iwtxz-site/releases/bb2617e0d33766103cf7730d3bc6b10a6764a911-20261214T132337Z && sudo -n /usr/local/sbin/iwtxz-site-deploy "+shlex.quote(os.environ["GITHUB_SHA"])], check=True)
+          subprocess.run(args + ["test \"$(readlink -f /var/www/iwtxz-site/current)\" = /var/www/iwtxz-site/releases/f742c5d20518728dd19e11f60eb492236c918971-20261214T154306Z && sudo -n /usr/local/sbin/iwtxz-site-deploy "+shlex.quote(os.environ["GITHUB_SHA"])], check=True)
           PY
           for asset in profile-customization.css profile-customization.js; do
             curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "https://iwtxz.su/$asset?hotfix=$GITHUB_SHA" -o "$RUNNER_TEMP/live-asset"
