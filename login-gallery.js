@@ -12,73 +12,91 @@
   };
   const safeColor = (value, fallback) => (/^#[0-9a-f]{6}$/i.test(value || "") ? value : fallback);
   const isVideo = (url) => /\.(?:mp4|webm)(?:[?#]|$)/i.test(url);
-  const pendingVideos = new Set();
-  let activeLoads = 0;
-  const maxLoads = 3;
-  function pumpVideos() {
-    while (activeLoads < maxLoads && pendingVideos.size) {
-      const cover = pendingVideos.values().next().value;
-      pendingVideos.delete(cover);
-      if (cover.isConnected && cover.dataset.visible === "true" && !document.hidden && document.body.classList.contains("auth-locked")) showVideo(cover);
+  // Decode each unique video once; every matching card displays its live frames.
+  const videoSources = new Map(), coverTargets = new Map();
+  const videoHost = document.createElement("div");
+  videoHost.setAttribute("aria-hidden","true");
+  videoHost.style.cssText = "position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none";
+  root.append(videoHost);
+  let frameRequest = 0, lastFrame = 0;
+  const enabled = () => !document.hidden && document.body.classList.contains("auth-locked");
+  function sourceFor(url) {
+    if (videoSources.has(url)) return videoSources.get(url);
+    const video = document.createElement("video");
+    video.muted = true; video.defaultMuted = true; video.playsInline = true;
+    video.loop = true; video.preload = "auto";
+    video.setAttribute("muted",""); video.setAttribute("playsinline","");
+    const source = {video, targets:new Set(), failed:false, retries:0, retryAt:0};
+    videoSources.set(url,source);
+    video.addEventListener("loadeddata", () => {source.failed=false; paintSource(source,true); syncPlayback();});
+    video.addEventListener("error", () => {source.failed=true; source.retryAt=Date.now()+15000;});
+    video.src = url;
+    videoHost.append(video);
+    return source;
+  }
+  function paintTarget(source, target) {
+    const v=source.video, canvas=target.canvas;
+    if(v.readyState<2 || !v.videoWidth || !v.videoHeight) return;
+    const w=canvas.width,h=canvas.height;
+    const scale=Math.max(w/v.videoWidth,h/v.videoHeight);
+    const sw=w/scale,sh=h/scale;
+    try {
+      target.context.drawImage(v,(v.videoWidth-sw)/2,(v.videoHeight-sh)/2,sw,sh,0,0,w,h);
+      canvas.style.opacity="1";
+    } catch {}
+  }
+  function paintSource(source, all=false) {
+    for(const target of source.targets) if(all || target.cover.dataset.visible==="true") paintTarget(source,target);
+  }
+  function tick(now) {
+    frameRequest=0;
+    if(!enabled()) return;
+    if(now-lastFrame>=33) {
+      lastFrame=now;
+      for(const source of videoSources.values()) {
+        if(source.failed && source.retries<2 && Date.now()>=source.retryAt && [...source.targets].some(t=>t.cover.dataset.visible==="true")) {
+          source.retries++;source.failed=false;source.video.load();source.video.play()?.catch(()=>{});
+        }
+        paintSource(source);
+      }
     }
+    frameRequest=requestAnimationFrame(tick);
   }
   function showVideo(cover) {
-    if (cover.querySelector("video")) return;
-    activeLoads += 1;
-    const video = document.createElement("video");
-    video.className = "gallery-cover-video";
-    video.muted = true;
-    video.playsInline = true;
-    video.autoplay = true;
-    video.loop = true;
-    video.preload = "auto";
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true; clearTimeout(timer);
-      activeLoads -= 1; pumpVideos();
-    };
-    const timer = setTimeout(finish, 8000);
-    video.addEventListener("loadeddata", finish, {once:true});
-    video.addEventListener("error", finish, {once:true});
-    video.addEventListener("emptied", finish, {once:true});
-    video.src = cover.dataset.video;
-    cover.prepend(video);
-    const playback = video.play();
-    playback?.catch?.(() => {});
+    if(coverTargets.has(cover)) return coverTargets.get(cover);
+    const source=sourceFor(cover.dataset.video);
+    const canvas=document.createElement("canvas");
+    canvas.className="gallery-cover-video";
+    canvas.setAttribute("aria-hidden","true");
+    const small=innerWidth<=660;
+    canvas.width=small?150:220;canvas.height=small?60:84;
+    canvas.style.opacity="0";
+    const context=canvas.getContext("2d",{alpha:false});
+    if(!context)return null;
+    const target={cover,canvas,context,source};
+    coverTargets.set(cover,target);source.targets.add(target);
+    cover.prepend(canvas);
+    paintTarget(source,target);
+    return target;
   }
   function showImage(cover) {
-    const background = safeImage(cover.dataset.background);
-    if (!background || cover.dataset.backgroundLoaded === "true") return;
-    cover.style.backgroundImage = 'url("' + background.replace(/["\\]/g, "") + '")';
-    cover.dataset.backgroundLoaded = "true";
+    const background=safeImage(cover.dataset.background);
+    if(!background || cover.dataset.backgroundLoaded==="true")return;
+    cover.style.backgroundImage='url("'+background.replace(/["\\]/g,"")+'")';
+    cover.dataset.backgroundLoaded="true";
   }
-  const mediaObserver = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      const cover = entry.target;
-      cover.dataset.visible = String(entry.isIntersecting);
-      if (entry.isIntersecting) {
-        if (cover.dataset.video) {
-          const video = cover.querySelector("video");
-          if (video) { if (!document.hidden && document.body.classList.contains("auth-locked")) video.play()?.catch?.(() => {}); }
-          else pendingVideos.add(cover);
-        } else { showImage(cover); mediaObserver.unobserve(cover); }
-      } else {
-        pendingVideos.delete(cover);
-        const video = cover.querySelector("video");
-        if (video) {
-          video.pause();
-          // Keep the buffered video briefly to avoid reloading at every animated edge.
-          setTimeout(() => {
-            if (cover.dataset.visible === "true" || !video.isConnected) return;
-            video.removeAttribute("src"); video.load(); video.remove();
-          }, 12000);
-        }
+  const mediaObserver = "IntersectionObserver" in window ? new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      const cover=entry.target;
+      cover.dataset.visible=String(entry.isIntersecting);
+      if(entry.isIntersecting){
+        if(cover.dataset.video) showVideo(cover);
+        else {showImage(cover);mediaObserver.unobserve(cover);}
       }
-      pumpVideos();
     }
-  }, { rootMargin: "80px" }) : null;
-
+    syncPlayback();
+  },{rootMargin:"180px"}) : null;
+  
   function card(profile) {
     const link = document.createElement("a");
     link.className = "gallery-card";
@@ -143,7 +161,7 @@
     for (const cover of covers) {
       if (cover.dataset.video) {
         cover.dataset.visible = "true";
-        if (!cover.querySelector("video")) pendingVideos.add(cover);
+        showVideo(cover);
       } else if (cover.dataset.background) {
         showImage(cover);
         const url = cover.dataset.background;
@@ -158,15 +176,15 @@
         initialImages.add(imagePreparation.get(url));
       }
     }
-    pumpVideos();
-    const until = performance.now() + 3500;
+    syncPlayback();
+    const until = performance.now() + 4500;
     function revealWhenReady() {
       if (epoch !== renderEpoch) return;
       const ready = avatars.every(img => img.complete) && [...initialImages].every(item => item.done) &&
         covers.every(cover => {
           if (!cover.dataset.video) return true;
-          const video = cover.querySelector("video");
-          return video && (video.readyState >= 2 || video.error);
+          const source = coverTargets.get(cover)?.source;
+          return source && (source.video.readyState >= 2 || source.failed);
         });
       if (ready || performance.now() >= until || document.hidden) {
         root.dataset.preparing = "false";
@@ -186,10 +204,11 @@
     root.dataset.preparing = "true";
     const fragment = document.createDocumentFragment();
     mediaObserver?.disconnect();
-    pendingVideos.clear();
-    rows.querySelectorAll("video").forEach(video => {video.pause();video.removeAttribute("src");video.load()});
+    coverTargets.clear();
+    for (const source of videoSources.values()) { source.targets.clear(); source.video.pause(); }
     rows.replaceChildren();
     const profiles = shuffle(clean);
+    for(const profile of profiles){const url=safeImage(profile.background);if(url&&(profile.backgroundType==="video"||isVideo(url)))sourceFor(url);}
     // The wall is rotated, so add spare columns to cover the corners.
     const columnWidth = window.innerWidth < 700 ? 162 : 238;
     const rowCount = Math.min(16, Math.ceil(window.innerWidth / columnWidth) + 3);
@@ -214,7 +233,7 @@
       }
       track.querySelectorAll(".gallery-cover[data-video], .gallery-cover[data-background]").forEach(cover => {
         if (mediaObserver) mediaObserver.observe(cover);
-        else if (cover.dataset.video) { cover.dataset.visible = "true"; pendingVideos.add(cover); }
+        else if (cover.dataset.video) { cover.dataset.visible = "true"; showVideo(cover); }
         else showImage(cover);
       });
       track.style.setProperty("--gallery-seconds", `${Math.max(40, cards.length * 8) + r * 4}s`);
@@ -240,15 +259,14 @@
     }
   }
   function syncPlayback() {
-    const enabled = !document.hidden && document.body.classList.contains("auth-locked");
-    for (const video of rows.querySelectorAll("video")) {
-      if (enabled && video.parentElement.dataset.visible === "true") video.play()?.catch?.(() => {});
-      else video.pause();
+    const on=enabled();
+    for(const source of videoSources.values()){
+      const visible=[...source.targets].some(target=>target.cover.dataset.visible==="true");
+      if(on && visible && !source.failed){if(source.video.paused)source.video.play()?.catch(()=>{});}
+      else source.video.pause();
     }
-    if (enabled) {
-      for (const cover of rows.querySelectorAll('.gallery-cover[data-video][data-visible="true"]')) if (!cover.querySelector("video")) pendingVideos.add(cover);
-      pumpVideos();
-    }
+    if(on && !frameRequest)frameRequest=requestAnimationFrame(tick);
+    else if(!on && frameRequest){cancelAnimationFrame(frameRequest);frameRequest=0;}
   }
   document.addEventListener("visibilitychange",syncPlayback);
   new MutationObserver(syncPlayback).observe(document.body,{attributes:true,attributeFilter:["class"]});
