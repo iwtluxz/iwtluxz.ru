@@ -1,0 +1,51 @@
+name: Final PostgreSQL cutover verification
+on:
+  push:
+    branches:
+      - editor/consistent-layout-uid
+    paths:
+      - .github/workflows/verify-postgres-cutover.yml
+permissions:
+  contents: read
+concurrency:
+  group: iwtxz-cutover-verification
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify prepared VPS release
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "${VPS_USER}@${VPS_HOST}" bash -s <<'REMOTE'
+          set -Eeuo pipefail
+          test "$(readlink -f /var/www/iwtxz-site/current)" = /var/www/iwtxz-site/releases/757af14-postgres-final
+          for unit in nginx iwtxz-postgres-local iwtxz-accounts-local iwtxz-music-rust; do
+            systemctl is-active --quiet "$unit"
+            echo "$unit: active"
+          done
+          test "$(stat -c '%U:%a' /home/deploy/.config/iwtxz/integrations.env)" = deploy:600
+          curl -fsS --max-time 10 http://127.0.0.1:8816/api/iw/email-ready | python3 -c 'import json,sys; assert json.load(sys.stdin)["ready"] is True'
+          echo "Email configured: OK"
+          curl -fsS --max-time 10 http://127.0.0.1:8797/health | python3 -c 'import json,sys; assert json.load(sys.stdin)["ok"] is True'
+          echo "Music health: OK"
+          if test -e /var/www/iwtxz-site/.cutover-maintenance; then
+            echo "Maintenance flag present; no production changes made"
+          else
+            curl -fsS --max-time 15 https://iwtxz.su/ >/dev/null
+            curl -fsS --max-time 15 https://iwtxz.su/u/iwtlu >/dev/null
+            echo "Website responds; no production changes made"
+          fi
+          REMOTE
