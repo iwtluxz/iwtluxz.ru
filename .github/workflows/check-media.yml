@@ -18,7 +18,19 @@ jobs:
           node --check media-catalog.js
           npm install --prefix "$RUNNER_TEMP/test" --ignore-scripts playwright-core@1.56.1
           CHROME_BIN="$(which google-chrome)" NODE_PATH="$RUNNER_TEMP/test/node_modules" node scripts/check-media.cjs
-      - name: Identify integration modules
+      - name: Check public Pinterest widget previews
         run: |
-          git ls-files | grep -Ei 'nginx|postgres|local-client|local-api|native|migration.*yml|cutover|adapter|server.*mjs|/main.rs|api.*yml' | head -120
-          git grep -l 'IwtxzLocal' -- '*.js'
+          python3 - <<'PY'
+          import json, urllib.request, concurrent.futures
+          def check(name):
+              try:
+                  with urllib.request.urlopen('https://widgets.pinterest.com/v3/pidgets/users/'+name+'/pins/',timeout=10) as r:
+                      pins=json.load(r)['data']['pins']
+                      video=next((x for x in pins if x.get('is_video')),None)
+                      gif=next((x for x in pins if '.gif' in str(x['images'])),None)
+                      print(name,len(pins),sum(bool(x.get('is_video')) for x in pins),sum('.gif' in str(x['images']) for x in pins),list(pins[0]['images']),flush=True)
+                      if video and name in ('pinterest','giphy','archdigest'): print(name, str(video.get('embed'))[:150],str(video.get('story_pin_data'))[:350],flush=True)
+                      if gif and name=='giphy':print(str(gif['images'])[:480])
+              except Exception as e: print(name,str(e)[:80])
+          with concurrent.futures.ThreadPoolExecutor(4) as pool:list(pool.map(check,['pinterest','unsplash','behance','wallpaperscraft','giphy','dribbble','archdigest','artstation','wallpaperflare','natgeo','crunchyroll','bmw','animeart','tumblr','tenor','gifphy','gif','wallpaperaccess']))
+          PY
