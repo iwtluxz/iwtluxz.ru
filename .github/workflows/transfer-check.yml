@@ -31,7 +31,7 @@ jobs:
               password=os.environ['SOURCE_PASSWORD'] or unquote(raw)
               if not password or password in ('[YOUR-PASSWORD]','[YOUR-DATABASE-PASSWORD]','YOUR-PASSWORD'):
                   sys.exit('Missing database password. Set SUPABASE_DB_PASSWORD.')
-              if password.startswith('[') and password.endswith(']'):sys.exit('Remove square brackets around the password or set SUPABASE_DB_PASSWORD')
+              if not os.environ['SOURCE_PASSWORD'] and password.startswith('[') and password.endswith(']'):password=password[1:-1]
               env=dict(PGHOST=u.hostname,PGPORT=str(u.port or 5432),PGDATABASE='postgres',PGUSER=unquote(username),PGPASSWORD=password,PGSSLMODE='require',PGCONNECT_TIMEOUT='15',PATH=os.environ['PATH'])
           except Exception:
               sys.exit('Check SUPABASE_DB_URL format and password placeholder')
