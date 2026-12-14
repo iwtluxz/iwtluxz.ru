@@ -12,15 +12,36 @@
   };
   const safeColor = (value, fallback) => (/^#[0-9a-f]{6}$/i.test(value || "") ? value : fallback);
   const isVideo = (url) => /\.(?:mp4|webm)(?:[?#]|$)/i.test(url);
+  const pendingVideos = new Set();
+  let activeLoads = 0;
+  const maxLoads = 3;
+  function pumpVideos() {
+    while (activeLoads < maxLoads && pendingVideos.size) {
+      const cover = pendingVideos.values().next().value;
+      pendingVideos.delete(cover);
+      if (cover.isConnected && cover.dataset.visible === "true" && !document.hidden && document.body.classList.contains("auth-locked")) showVideo(cover);
+    }
+  }
   function showVideo(cover) {
     if (cover.querySelector("video")) return;
+    activeLoads += 1;
     const video = document.createElement("video");
     video.className = "gallery-cover-video";
     video.muted = true;
     video.playsInline = true;
     video.autoplay = true;
     video.loop = true;
-    video.preload = "none";
+    video.preload = "auto";
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true; clearTimeout(timer);
+      activeLoads -= 1; pumpVideos();
+    };
+    const timer = setTimeout(finish, 8000);
+    video.addEventListener("loadeddata", finish, {once:true});
+    video.addEventListener("error", finish, {once:true});
+    video.addEventListener("emptied", finish, {once:true});
     video.src = cover.dataset.video;
     cover.prepend(video);
     const playback = video.play();
@@ -35,18 +56,26 @@
   const mediaObserver = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
     for (const entry of entries) {
       const cover = entry.target;
+      cover.dataset.visible = String(entry.isIntersecting);
       if (entry.isIntersecting) {
-        if (cover.dataset.video) showVideo(cover);
-        else showImage(cover);
+        if (cover.dataset.video) {
+          const video = cover.querySelector("video");
+          if (video) { if (!document.hidden && document.body.classList.contains("auth-locked")) video.play()?.catch?.(() => {}); }
+          else pendingVideos.add(cover);
+        } else { showImage(cover); mediaObserver.unobserve(cover); }
       } else {
+        pendingVideos.delete(cover);
         const video = cover.querySelector("video");
         if (video) {
           video.pause();
-          video.removeAttribute("src");
-          video.load();
-          video.remove();
+          // Keep the buffered video briefly to avoid reloading at every animated edge.
+          setTimeout(() => {
+            if (cover.dataset.visible === "true" || !video.isConnected) return;
+            video.removeAttribute("src"); video.load(); video.remove();
+          }, 12000);
         }
       }
+      pumpVideos();
     }
   }, { rootMargin: "180px" }) : null;
 
@@ -68,7 +97,7 @@
     avatar.alt = "";
     avatar.decoding = "async";
     avatar.loading = "lazy";
-    avatar.fetchPriority = "low";
+    avatar.fetchPriority = "auto";
     avatar.src = safeImage(profile.avatar) || "img/tree.png";
     avatar.addEventListener("error", () => { avatar.src = "img/tree.png"; }, { once: true });
     const name = document.createElement("strong");
@@ -97,10 +126,20 @@
     return list;
   }
 
-  async function load() {
-    if (!window.IwtxzBackend?.isConfigured?.()) return;
-    const profiles = shuffle(await window.IwtxzBackend.listPublishedProfiles(18));
-    if (!profiles.length) return;
+  const cacheKey = "iwtxz-login-gallery-v3";
+  let renderedKey = "";
+  function render(input) {
+    const clean = input.filter(p => p && typeof p.username === "string" && /^[a-z0-9][a-z0-9_-]{2,31}$/.test(p.username)).slice(0,18)
+      .map(p => ({...p, publicUrl: "/u/" + encodeURIComponent(p.username)}));
+    if (!clean.length) return;
+    const key = JSON.stringify(clean);
+    if (key === renderedKey) return;
+    renderedKey = key;
+    mediaObserver?.disconnect();
+    pendingVideos.clear();
+    rows.querySelectorAll("video").forEach(video => {video.pause();video.removeAttribute("src");video.load()});
+    rows.replaceChildren();
+    const profiles = shuffle(clean);
     // The wall is rotated, so add spare columns to cover the corners.
     const columnWidth = window.innerWidth < 700 ? 162 : 238;
     const rowCount = Math.min(16, Math.ceil(window.innerWidth / columnWidth) + 3);
@@ -125,7 +164,7 @@
       }
       track.querySelectorAll(".gallery-cover[data-video], .gallery-cover[data-background]").forEach(cover => {
         if (mediaObserver) mediaObserver.observe(cover);
-        else if (cover.dataset.video) showVideo(cover);
+        else if (cover.dataset.video) { cover.dataset.visible = "true"; pendingVideos.add(cover); }
         else showImage(cover);
       });
       track.style.setProperty("--gallery-seconds", `${Math.max(40, cards.length * 8) + r * 4}s`);
@@ -134,7 +173,31 @@
       rows.append(track);
     }
     root.hidden = false;
+    pumpVideos();
   }
+
+  async function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(cacheKey) || "null");
+      if (saved && Date.now() - saved.at < 300000 && Array.isArray(saved.profiles)) render(saved.profiles);
+    } catch {}
+    if (!window.IwtxzBackend?.isConfigured?.()) return;
+    const profiles = await window.IwtxzBackend.listPublishedProfiles(18);
+    if (profiles.length) {
+      render(profiles);
+      try { localStorage.setItem(cacheKey,JSON.stringify({at:Date.now(),profiles})); } catch {}
+    }
+  }
+  function syncPlayback() {
+    const enabled = !document.hidden && document.body.classList.contains("auth-locked");
+    for (const video of rows.querySelectorAll("video")) {
+      if (enabled && video.parentElement.dataset.visible === "true") video.play()?.catch?.(() => {});
+      else video.pause();
+    }
+    if (enabled) pumpVideos();
+  }
+  document.addEventListener("visibilitychange",syncPlayback);
+  new MutationObserver(syncPlayback).observe(document.body,{attributes:true,attributeFilter:["class"]});
 
   // Explicit choice wins; otherwise follow the system "reduce motion" setting.
   const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -154,8 +217,7 @@
 
   const start = () => {
     const run = () => load().catch(error => console.warn("Галерея страниц недоступна:", error));
-    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 1600 });
-    else window.setTimeout(run, 250);
+    run();
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
   else start();
