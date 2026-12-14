@@ -29,7 +29,6 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund --prefix ops/postgres
           (cd ops/postgres && node test-service.mjs)
           npm run build
-          node ops/postgres/local-build.mjs
           node --check dist/backend-client.js
       - name: Configure verified SSH
         env:
