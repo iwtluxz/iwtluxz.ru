@@ -14,7 +14,7 @@ if ! test -x firefox/firefox; then
   rm browser.tar.xz
 fi
 cd packages
-deps=(libgtk-3-0t64 libdbus-glib-1-2 libasound2t64 libxt6t64 libx11-xcb1 libnss3 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 fonts-dejavu-core)
+deps=(tigervnc-standalone-server tigervnc-tools xkb-data x11-xkb-utils libgtk-3-0t64 libdbus-glib-1-2 libasound2t64 libxt6t64 libx11-xcb1 libnss3 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 fonts-dejavu-core)
 mapfile -t need < <(LC_ALL=C apt-get -s install --no-install-recommends "${deps[@]}" | awk '/^Inst / {print $2}')
 if (( ${#need[@]} )); then
   echo "Downloading ${#need[@]} local browser dependencies"
@@ -23,15 +23,16 @@ if (( ${#need[@]} )); then
 fi
 cd ..
 export LD_LIBRARY_PATH="$PWD/lib/usr/lib/x86_64-linux-gnu:$PWD/lib/lib/x86_64-linux-gnu"
-ldd firefox/libxul.so | grep 'not found' && exit 1
+LD_LIBRARY_PATH="$PWD/firefox:$LD_LIBRARY_PATH" ldd firefox/libxul.so | grep 'not found' && exit 1
 ./firefox/firefox --version
 if ! test -e profile/user.js; then
   printf '%s\n' 'user_pref("signon.rememberSignons", false);' 'user_pref("browser.shell.checkDefaultBrowser", false);' 'user_pref("browser.startup.homepage_override.mstone", "ignore");' >profile/user.js
 fi
-chmod 700 browser.sh
+chmod 700 browser.sh desktop.sh
 systemctl --user reset-failed iwtxz-pin-browser 2>/dev/null || true
-systemd-run --user --unit=iwtxz-pin-browser -p MemoryMax=1200M -p CPUQuota=75% -p NoNewPrivileges=yes -p UMask=0077 -p RuntimeMaxSec=1800 "$dir/browser.sh" -headless
+systemd-run --user --unit=iwtxz-pin-browser -p MemoryMax=1200M -p CPUQuota=75% -p NoNewPrivileges=yes -p UMask=0077 -p RuntimeMaxSec=7200 "$dir/desktop.sh"
 sleep 10
-systemctl --user is-active iwtxz-pin-browser
+if ! systemctl --user is-active iwtxz-pin-browser; then tail -18 display.log; exit 1; fi
+test -S display.sock
 test -e profile/prefs.js
 echo 'Firefox process and profile confirmed'

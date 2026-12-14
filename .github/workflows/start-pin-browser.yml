@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Start Firefox with a dedicated profile and no exposed ports
+      - name: Start private Firefox display over a restricted Unix socket
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -35,7 +35,7 @@ jobs:
           bash -n ops/pinterest/browser.sh
           for n in 1 2 3; do
             result=0
-            tar -C ops/pinterest -czf - setup.sh browser.sh | ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=20 "$VPS_USER@$VPS_HOST" 'set -eu; umask 077; mkdir -p "$HOME/.local/share/iwtxz-pinterest"; cd "$HOME/.local/share/iwtxz-pinterest"; tar -xzf -; bash setup.sh' || result=$?
+            tar -C ops/pinterest -czf - setup.sh browser.sh desktop.sh | ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=20 "$VPS_USER@$VPS_HOST" 'set -eu; umask 077; mkdir -p "$HOME/.local/share/iwtxz-pinterest"; cd "$HOME/.local/share/iwtxz-pinterest"; tar -xzf -; bash setup.sh' || result=$?
             if [ "$result" = 0 ]; then exit 0; fi
             if [ "$result" != 255 ]; then exit "$result"; fi
             sleep 7
