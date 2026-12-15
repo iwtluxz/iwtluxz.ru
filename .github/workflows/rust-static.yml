@@ -22,7 +22,7 @@ jobs:
       - name: Test editor and WebAssembly
         run: |
           node --test scripts/test-decoration-catalog.mjs scripts/test-builder-ui.mjs scripts/test-profile-layout.mjs scripts/test-login-gallery.mjs scripts/test-rust-layout.mjs
-      - name: Publish only changed assets with rollback
+      - name: Publish overlay and verify auth script order
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
