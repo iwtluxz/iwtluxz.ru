@@ -1,0 +1,36 @@
+name: Stage verified systemd switch for administrator
+on:
+  push:
+    branches: [rust/performance]
+    paths: [.github/workflows/rust-activate-stage.yml]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: rust-public
+      - name: Verify binaries and upload inactive switch
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          dst="${VPS_USER}@${VPS_HOST}"
+          opts=(-i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20)
+          dir=iwtxz-rust-754e3a80c836dec2e3bdde0e92739b0f3a0eb15b
+          python3 -m py_compile rust-public/activate.py
+          scp "${opts[@]}" rust-public/activate.py "$dst:$dir/activate.py"
+          ssh "${opts[@]}" "$dst" "cd '$dir' && sha256sum -c SHA256SUMS && sha256sum activate.py && systemctl is-active iwtxz-accounts-local discord-live iwtxz-pinterest-search"
