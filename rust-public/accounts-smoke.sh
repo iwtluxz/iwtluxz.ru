@@ -57,6 +57,9 @@ assert.equal((await (await fetch(base+'/rest/v1/profile_published?select=usernam
 const filename=a.user.id+'/0123456789abcdef0123456789abcdef.png';
 const file={path:filename,bytes:readFileSync('../img/tree.png').toString('base64')};
 await own('upload',file);
+const media=await fetch(base+'/storage/v1/object/public/profile-assets/'+filename,{headers:{Range:'bytes=0-7'}});
+assert.equal(media.status,206);
+assert.deepEqual(Buffer.from(await media.arrayBuffer()),readFileSync('../img/tree.png').subarray(0,8));
 assert.equal((await post('upload',file,b.session.access_token)).status,400);
 assert.equal((await post('upload',{...file,bytes:'Zm9v'},key)).status,415);
 assert.equal((await post('upload',file,key)).status,400);

@@ -9,10 +9,7 @@ use deadpool_postgres::{Manager, Pool};
 use serde_json::Value;
 use std::{env, path::PathBuf, time::Duration};
 use tokio_postgres::{Config, NoTls};
-use tower::ServiceExt;
-use tower_http::services::ServeFile;
-
-const MEDIA: &str = "/storage/v1/object/public/profile-assets/";
+mod assets;
 const GALLERY: &str = include_str!("gallery.sql");
 const PROFILE:&str="select row_to_json(p)::text from (select username,settings,published_at from public.profile_published where username=$1) p";
 #[derive(Clone)]
@@ -112,71 +109,8 @@ async fn read(
         .into_response())
 }
 
-fn valid_asset(path: &str) -> bool {
-    let Some((dir, file)) = path.split_once('/') else {
-        return false;
-    };
-    let Some((stem, ext)) = file.split_once('.') else {
-        return false;
-    };
-    let hex = |c: u8| c.is_ascii_digit() || matches!(c, b'a'..=b'f');
-    dir.len() == 36
-        && dir.bytes().all(|c| hex(c) || c == b'-')
-        && stem.len() == 32
-        && stem.bytes().all(hex)
-        && matches!(
-            ext,
-            "png"
-                | "jpg"
-                | "jpeg"
-                | "webp"
-                | "gif"
-                | "mp3"
-                | "ogg"
-                | "wav"
-                | "m4a"
-                | "webm"
-                | "mp4"
-                | "ttf"
-                | "otf"
-                | "woff"
-                | "woff2"
-        )
-}
 async fn asset(State(app): State<App>, req: Request) -> Response {
-    let Some(path) = req
-        .uri()
-        .path()
-        .strip_prefix(MEDIA)
-        .filter(|p| valid_asset(p))
-    else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let file = app.media.join(path);
-    let Ok(real) = tokio::fs::canonicalize(&file).await else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    if real != file {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let mut response = ServeFile::new(real)
-        .oneshot(req)
-        .await
-        .unwrap()
-        .into_response();
-    if response.status().is_success() {
-        let h = response.headers_mut();
-        h.insert(
-            CACHE_CONTROL,
-            HeaderValue::from_static("public,max-age=31536000,immutable"),
-        );
-        h.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
-        h.insert(
-            CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static("default-src 'none'; sandbox"),
-        );
-    }
-    response
+    assets::asset(&app.media, req).await
 }
 #[tokio::main]
 async fn main() {

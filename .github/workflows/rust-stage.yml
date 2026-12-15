@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: iwtxz-site-production
+  group: iwtxz-rust-staging
   cancel-in-progress: false
 jobs:
   verify:
@@ -53,7 +53,11 @@ jobs:
         working-directory: rust-public
         run: |
           set -Eeuo pipefail
+          export PATH="$(pg_config --bindir):$PATH"
           cargo test --locked
+          cargo build --locked
+          bash smoke.sh
+          bash accounts-smoke.sh
           cargo build --locked --release
           cd target/release
           sha256sum iwtxz-public accounts discord-live pinterest > SHA256SUMS

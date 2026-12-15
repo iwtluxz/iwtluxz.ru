@@ -20,6 +20,8 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio_postgres::{Config, NoTls};
+#[path = "../../assets.rs"]
+mod assets;
 mod external;
 mod upload;
 const ORIGIN: &str = "https://iwtxz.su";
@@ -519,11 +521,16 @@ async fn main() -> anyhow::Result<()> {
         rates: Mutex::default(),
         games: Default::default(),
     });
+    let media = app.root.clone();
     let router = Router::new()
+        .route("/storage/v1/object/public/profile-assets/{*file}", axum::routing::get(move |req: axum::extract::Request| async move {
+            assets::asset(&media, req).await
+        }))
         .fallback(handler)
         .layer(DefaultBodyLimit::max(5600000))
         .with_state(app);
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:8818").await?;
+    let port = env::var("IWTXZ_ACCOUNTS_PORT").unwrap_or_else(|_| "8818".into()).parse::<u16>()?;
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1",port)).await?;
     axum::serve(listener, router).await?;
     Ok(())
 }
