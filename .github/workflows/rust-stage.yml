@@ -1,0 +1,80 @@
+name: Stage Rust services for iwtxz
+on:
+  push:
+    branches: [rust/performance]
+    paths: [.github/workflows/rust-stage.yml]
+permissions:
+  contents: read
+concurrency:
+  group: iwtxz-site-production
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify release and service prerequisites
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "${VPS_USER}@${VPS_HOST}" bash -s <<'REMOTE'
+          set -Eeuo pipefail
+          cd /var/www/iwtxz-site/current
+          echo "Release $(basename "$(pwd -P)")"
+          test ! -e /var/www/iwtxz-site/.cutover-maintenance
+          sha256sum login-gallery.js profile.js media-catalog.js profile-decorations.js iw-client.js backend-client.js
+          for unit in nginx iwtxz-postgres-local iwtxz-accounts-local iwtxz-music-rust discord-live iwtxz-pinterest-search; do
+            echo "$unit: $(systemctl is-active "$unit")"
+          done
+          test -x /usr/local/sbin/iwtxz-site-deploy
+          if sudo -n -l /usr/bin/systemctl reload nginx >/dev/null 2>&1; then echo 'nginx reload allowed'; else echo 'nginx requires administrator'; fi
+          df -Pm . | tail -1 | awk '{print "Free MiB: "$4}'
+          curl -fsS --max-time 12 http://127.0.0.1:8816/api/iw/email-ready | python3 -c 'import json,sys; assert json.load(sys.stdin)["ready"]'
+          REMOTE
+  stage:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and test
+        working-directory: rust-public
+        run: |
+          set -Eeuo pipefail
+          cargo test --locked
+          cargo build --locked --release
+          cd target/release
+          sha256sum iwtxz-public accounts discord-live pinterest > SHA256SUMS
+      - name: Stage binaries without restarting services
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          dst="${VPS_USER}@${VPS_HOST}"
+          opts=(-i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20)
+          dir="iwtxz-rust-$GITHUB_SHA"
+          ssh "${opts[@]}" "$dst" "umask 077; mkdir -p '$dir'"
+          cd rust-public/target/release
+          scp "${opts[@]}" iwtxz-public accounts discord-live pinterest SHA256SUMS "$dst:$dir/"
+          ssh "${opts[@]}" "$dst" "cd '$dir' && sha256sum -c SHA256SUMS && chmod 750 iwtxz-public accounts discord-live pinterest"
