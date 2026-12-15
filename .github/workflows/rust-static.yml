@@ -1,0 +1,48 @@
+name: Publish tested Rust web overlay
+on:
+  push:
+    branches: [rust/performance]
+    paths: [.github/workflows/rust-static.yml]
+permissions:
+  contents: read
+concurrency:
+  group: iwtxz-site-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test editor and WebAssembly
+        run: |
+          node --test scripts/test-decoration-catalog.mjs scripts/test-builder-ui.mjs scripts/test-profile-layout.mjs scripts/test-login-gallery.mjs scripts/test-rust-layout.mjs
+      - name: Publish only changed assets with rollback
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          dst="${VPS_USER}@${VPS_HOST}"
+          opts=(-i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20)
+          dir="iwtxz-web-$GITHUB_SHA"
+          ssh "${opts[@]}" "$dst" "umask 077; mkdir -p '$dir/rust-public'"
+          scp "${opts[@]}" login-gallery.js profile.js media-catalog.js "$dst:$dir/"
+          scp "${opts[@]}" rust-public/{stage-static,publish-static}.py "$dst:$dir/rust-public/"
+          ssh "${opts[@]}" "$dst" "umask 077; python3 '$dir/rust-public/publish-static.py' '$GITHUB_SHA'"
+          for file in login-gallery.js profile.js media-catalog.js; do
+            curl -fsS --max-time 25 --retry 2 "https://iwtxz.su/$file?release=$GITHUB_SHA" | cmp "$file" -
+          done
