@@ -22,6 +22,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Reject obsolete production source
+        run: |
+          set -Eeuo pipefail
+          grep -Eq 'provider:[[:space:]]*"postgres"' backend-config.js
+          test -s media-catalog.js
+          test -s media-catalog.css
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -51,6 +58,12 @@ jobs:
           test -s dist/profile.html
           test -s dist/404.html
           test -s dist/backend-config.js
+          test -s dist/iw-client.js
+          test -s dist/media-catalog.js
+          test -s dist/media-catalog.css
+          grep -Eq 'provider:[[:space:]]*"postgres"' dist/backend-config.js
+          grep -q 'iw-client.js' dist/index.html
+          grep -q 'media-catalog.js' dist/index.html
 
       - name: Package website
         run: tar -C dist -czf "$RUNNER_TEMP/iwtxz-site.tar.gz" .
