@@ -15,7 +15,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: sync-discord-profiles-${{ github.ref }}
@@ -42,23 +41,12 @@ jobs:
           DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
         run: node scripts/sync-discord-avatars.mjs
 
-      - name: Refresh media and application cache versions
-        run: node scripts/version-assets.mjs
-
-      - name: Publish profile addresses
-        run: node scripts/sync-profile-routes.mjs
-
       - name: Commit updated profiles
         id: commit
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: Sync Discord profiles
-          file_pattern: data/discord-profiles/*.json *.html img/discordimg.png img/avatar1.jpg img/avatar_shakzy.jpg img/discord-guild-badges
+          file_pattern: data/discord-profiles/*.json img/discordimg.png img/avatar1.jpg img/avatar_shakzy.jpg img/discord-guild-badges
           disable_globbing: true
 
-      # GITHUB_TOKEN commits do not trigger push workflows; dispatch the VPS deploy explicitly.
-      - name: Deploy updated site to VPS
-        if: steps.commit.outputs.changes_detected == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run deploy-site.yml --ref main
+      # Discord data sync must never activate a full production site release.
