@@ -24,12 +24,7 @@
   },
   "statusText": "ww basedgod life",
   "status": "idle",
-  "activity": {
-    "type": 2,
-    "name": "Dotify",
-    "details": "Broken Toy Airplanes - Lucky Number 3",
-    "state": "Broken Toy Airplanes"
-  },
+  "activity": null,
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1797291104613
+  "updatedAt": 1797344525323
 }
