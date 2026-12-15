@@ -1,0 +1,46 @@
+name: Check staged services and systemd integration
+on:
+  push:
+    branches: [rust/performance]
+    paths: [.github/workflows/rust-check.yml]
+permissions:
+  contents: read
+concurrency:
+  group: iwtxz-rust-verification
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify release and service prerequisites
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "${VPS_USER}@${VPS_HOST}" bash -s <<'REMOTE'
+          set -Eeuo pipefail
+          for unit in iwtxz-accounts-local discord-live iwtxz-pinterest-search iwtxz-pinterest-refresh; do
+            systemctl show "$unit" --no-pager -p Id -p WorkingDirectory -p User -p Type -p ActiveState -p TriggeredBy
+            if sudo -n -l /usr/bin/systemctl restart "$unit.service" >/dev/null 2>&1; then echo 'restart allowed'; else echo 'restart requires admin'; fi
+          done
+          echo "Static release $(basename "$(readlink -f /var/www/iwtxz-site/current)")"
+          for path in http://127.0.0.1:8788/discord/health http://127.0.0.1:18764/search http://127.0.0.1:8816/auth/v1/settings; do
+            curl -sS --max-time 10 -o /dev/null -w "%{http_code} " "$path" || true
+          done
+          echo
+          dir="$HOME/iwtxz-rust-754e3a80c836dec2e3bdde0e92739b0f3a0eb15b"
+          for i in {1..100}; do test ! -f "$dir/SHA256SUMS" || break; sleep 4; done
+          cd "$dir"
+          sha256sum -c SHA256SUMS
+          sha256sum accounts discord-live pinterest
+          REMOTE
