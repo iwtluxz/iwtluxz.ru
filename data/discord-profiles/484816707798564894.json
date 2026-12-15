@@ -24,7 +24,12 @@
   },
   "statusText": "ww basedgod life",
   "status": "idle",
-  "activity": null,
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "misery - pupsies",
+    "state": "Pupsies"
+  },
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1797344525323
+  "updatedAt": 1797353848596
 }
