@@ -42,6 +42,36 @@
       url:pic.url, video:!!pin.is_video && !gif,
       ratio: Math.max(.45,Math.min(2,Number(pic.width)/Number(pic.height)||.8))};
   }
+  async function loadServerFeed(signal, url='/public-feed.json?ts='+Date.now()) {
+    const res = await fetch(url, {
+      credentials:'omit', referrerPolicy:'no-referrer', signal, cache:'no-cache'
+    });
+    if (!res.ok) {
+          const error = Error('Pinterest unavailable');
+          error.status = res.status;
+          throw error;
+        }
+    const data = await res.json();
+    const items = Array.isArray(data) ? data : data?.items;
+    if (!Array.isArray(items)) throw Error('Invalid feed');
+    const ids = new Set(), urls = new Set();
+    return items.map(item => ({
+      id: String(item?.id || ''),
+      author: cleanText(item?.author || 'pinterest'),
+      title: cleanText(item?.title || 'Pinterest') || 'Pinterest',
+      tags: cleanText(item?.tags || ''),
+      url: typeof item?.url === 'string' ? item.url : '',
+      video: !!item?.video,
+      ratio: Math.max(.45,Math.min(2,Number(item?.ratio)||.8))
+    })).filter(item => {
+      if (!item.url || !/^https:\/\/i\.pinimg\.com\//i.test(item.url)) return false;
+      if (item.id && !/^\d{5,24}$/.test(item.id)) return false;
+      if (urls.has(item.url) || (item.id && ids.has(item.id))) return false;
+      urls.add(item.url);
+      if (item.id) ids.add(item.id);
+      return true;
+    });
+  }
   async function loadProfile(author, signal) {
     const res = await fetch('https://widgets.pinterest.com/v3/pidgets/users/'+author+'/pins/', {
       credentials:'omit', referrerPolicy:'no-referrer',signal,cache:'no-cache'
@@ -61,13 +91,194 @@
     }
     return items;
   }
+  let remoteKey = '', remoteItems = [];
+  let remoteTimer = 0, remotePending = false;
+  let remoteRunningKey = '', remoteReady = false;
+  let remoteError = '';
+  let extraRunning = false;
+  let extraDone = false;
+  let extraEpoch = 0;
+
+  function canExpandRemote() {
+    return !!globalQuery() && remoteReady &&
+      !remoteError && !extraDone && !remoteRunningKey;
+  }
+
+  async function expandRemote() {
+    if (!canExpandRemote() || extraRunning) return;
+
+    const q = remoteKey;
+    const epoch = extraEpoch;
+
+    extraRunning = true;
+    more.disabled = true;
+    more.textContent = 'Загружаем ещё пины…';
+
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(), 95000);
+
+    let failed = false;
+
+    try {
+      const items = await loadServerFeed(
+        controller.signal,
+        '/api/pinterest/search?limit=120&q='+encodeURIComponent(q)
+      );
+
+      if (epoch !== extraEpoch || q !== globalQuery()) return;
+
+      const ids = new Set(remoteItems.map(x=>x.id));
+      const urls = new Set(remoteItems.map(x=>x.url));
+
+      for (const item of items) {
+        if (ids.has(item.id) || urls.has(item.url)) continue;
+        remoteItems.push(item);
+        ids.add(item.id);
+        urls.add(item.url);
+      }
+
+      limit += 36;
+
+    } catch {
+      failed = true;
+
+    } finally {
+      clearTimeout(timeout);
+      extraRunning = false;
+
+      if (epoch === extraEpoch) {
+        extraDone = true;
+      }
+
+      if (!panel.hidden) {
+        render();
+
+        if (failed && epoch === extraEpoch) {
+          status.textContent = 'Не удалось загрузить ещё пины. Нажми «Обновить».';
+        }
+      }
+
+      if (remotePending && !remoteTimer) {
+        remoteTimer = setTimeout(()=>{
+          remoteTimer = 0;
+          runRemote();
+        },0);
+      }
+    }
+  }
+
+
+  function globalQuery() {
+    const q = search.value.trim();
+    return !panel.hidden && filter !== 4 && q.length >= 2
+      ? q.slice(0,100) : '';
+  }
+
+  function queueRemote(force=false, immediate=false) {
+    const q = globalQuery();
+
+    if (!q) {
+      clearTimeout(remoteTimer);
+      remoteTimer = 0;
+      remotePending = false;
+      remoteKey = '';
+      extraDone = false;
+      extraEpoch++;
+      remoteItems = [];
+      remoteReady = false;
+      remoteError = '';
+      render();
+      return;
+    }
+
+    if (q !== remoteKey || force ||
+        (!remoteReady && !remotePending && remoteRunningKey !== q)) {
+      remoteKey = q;
+      extraDone = false;
+      extraEpoch++;
+      remoteItems = [];
+      remoteReady = false;
+      remoteError = '';
+      remotePending = true;
+    }
+
+    if (remotePending) {
+      clearTimeout(remoteTimer);
+      remoteTimer = setTimeout(()=>{
+        remoteTimer = 0;
+        runRemote();
+      }, immediate ? 0 : 900);
+    }
+
+    render();
+  }
+
+  async function runRemote() {
+    if (!remotePending || remoteRunningKey || extraRunning ||
+        remoteKey !== globalQuery()) return;
+
+    const q = remoteKey;
+    remotePending = false;
+    remoteRunningKey = q;
+    remoteReady = false;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),95000);
+
+    syncStatus();
+
+    try {
+      const items = await loadServerFeed(
+        controller.signal,
+        '/api/pinterest/search?q='+encodeURIComponent(q)
+      );
+
+      if (q === remoteKey) {
+        remoteItems = items;
+        remoteReady = true;
+        remoteError = '';
+      }
+    } catch (e) {
+      if (q === remoteKey) {
+        remoteReady = true;
+        remoteError = e.status === 429
+          ? 'Поиск занят. Попробуй обновить.'
+          : 'Pinterest недоступен. Попробуй ещё раз.';
+      }
+    } finally {
+      clearTimeout(timeout);
+      remoteRunningKey = '';
+      if (!panel.hidden) render();
+
+      if (remotePending && !remoteTimer) {
+        remoteTimer = setTimeout(()=>{
+          remoteTimer = 0;
+          runRemote();
+        },0);
+      }
+    }
+  }
+
   const profiles = new Map();
   async function updateFeed(force=false) {
-    if (loading || panel.hidden || document.hidden || (!force && Date.now()-refreshed<300000)) return;
+    if (loading || panel.hidden || document.hidden || (!force && Date.now()-refreshed<120000)) return;
     const request = activeRequest = new AbortController();
     const timer = setTimeout(()=>request.abort(),15000);
     loading = true;
     syncStatus();
+    try {
+      const items = await loadServerFeed(request.signal);
+      clearTimeout(timer);
+      if (request!==activeRequest) return;
+      loading = false;
+      missing = 0;
+      refreshed = Date.now();
+      if (items.length && (force || items.length!==shared.length || items.some((x,i)=>x.id!==shared[i]?.id || x.url!==shared[i]?.url))) {
+        shared = items;
+        render();
+      } else syncStatus();
+      return;
+    } catch {}
     const authors = Object.keys(sources);
     const next = new Map();
     async function worker() {
@@ -156,10 +367,10 @@
           x && typeof x.title === 'string' && typeof x.tags === 'string' && kind(x.url));
       } catch { mine = []; }
       limit=36;
-      render();
+      queueRemote();
       updateFeed();
       clearInterval(poll);
-      poll=setInterval(()=>updateFeed(),300000);
+      poll=setInterval(()=>updateFeed(),120000);
     } else {
       clearInterval(poll);
       activeRequest?.abort();
@@ -186,6 +397,7 @@
       el.preload = 'metadata';
       el.loop = true;
     } else {
+      el.decoding = 'async';
       el.alt = full ? item.title : '';
       el.loading = full ? 'eager' : 'lazy';
       el.referrerPolicy = 'no-referrer';
@@ -194,13 +406,25 @@
     return el;
   }
   const more=find('.media-more'), reload=find('.media-reload');
-  reload.onclick = ()=>updateFeed(true);
+  reload.onclick = ()=>{
+    if (globalQuery()) queueRemote(true,true);
+    else updateFeed(true);
+  };
   document.addEventListener('visibilitychange',()=>updateFeed());
   function syncStatus() {
     reload.disabled=loading;
     reload.hidden=filter===4;
     if(filter===4) {
       status.textContent=mine.length?'Мои · '+results.length:'Здесь появятся твои материалы. Нажми «Добавить».';
+      return;
+    }
+    if (globalQuery()) {
+      status.textContent = remotePending || !remoteReady
+        ? 'Ищем в Pinterest…'
+        : remoteError || (results.length
+          ? 'Pinterest · Найдено: '+results.length
+          : 'Ничего не найдено');
+      reload.disabled = remotePending || !!remoteRunningKey;
       return;
     }
     const label = results.length ? 'Pinterest · '+results.length+' пинов' :
@@ -211,6 +435,21 @@
       label+(loading?' · обновляем…':missing && shared.length?' · часть источников недоступна':'');
   }
   function typeOf(item) { return item.video ? 3 : kind(item.url); }
+  // Compile only when the catalog opens. The first draw can use JS immediately.
+  let engine, requested = false;
+  function loadLayout() {
+    if (requested || typeof WebAssembly === 'undefined') return;
+    requested = true;
+    const bytes = Uint8Array.from(atob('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'), c => c.charCodeAt(0));
+    WebAssembly.instantiate(bytes).then(({instance}) => {
+      engine = instance.exports;
+    }).catch(() => {}); // CSP can disable WebAssembly.
+  }
+  function position(card,left,top) {
+    const x = left+'px', y = top+'px';
+    if (card.style.left !== x) card.style.left = x;
+    if (card.style.top !== y) card.style.top = y;
+  }
   // All pages share the same column heights. Preserve DOM and keyboard order.
   function layoutCards() {
     if (panel.hidden || !grid.clientWidth) return;
@@ -220,13 +459,21 @@
     const count = narrow ? 2 : Math.max(2,Math.floor((width+gap)/(260+gap)));
     const column = (width-gap*(count-1))/count;
     grid.style.setProperty('--pin-width', column+'px');
-    const bottoms = Array(count).fill(0);
+    loadLayout();
     const cards = Array.from(grid.children);
     const heights = cards.map(card => card.getBoundingClientRect().height);
+    if (engine && cards.length <= 8192 && count <= 64) {
+      const pairs = new Float64Array(engine.memory.buffer, engine.buffer(), cards.length*2);
+      heights.forEach((height,i) => { pairs[i*2] = height; });
+      const height = engine.layout(cards.length,count,column+gap,gap);
+      cards.forEach((card,i) => position(card,pairs[i*2],pairs[i*2+1]));
+      grid.style.height = height+'px';
+      return;
+    }
+    const bottoms = Array(count).fill(0);
     cards.forEach((card,i)=>{
       const x = bottoms.indexOf(Math.min(...bottoms));
-      card.style.left = x*(column+gap)+'px';
-      card.style.top = bottoms[x]+'px';
+      position(card,x*(column+gap),bottoms[x]);
       bottoms[x] += heights[i]+gap;
     });
     grid.style.height = Math.max(0,Math.max(...bottoms)-gap)+'px';
@@ -243,7 +490,7 @@
     measuredWidth = entry.contentRect.width;
     layoutCards();
   }).observe(grid);
-  window.addEventListener('resize',layoutCards);
+  window.addEventListener('resize',scheduleLayout);
   function resetGrid(){
     cardSizes.disconnect();
     grid.replaceChildren();
@@ -252,17 +499,22 @@
   function render() {
     filters.forEach((b,i) => b.setAttribute('aria-pressed',String(i === filter)));
     const terms = normalize(search.value).split(/\s+/);
-    results = (filter === 4 ? mine : shared).filter(item => {
+    results = (filter === 4 ? mine :
+      globalQuery() ? remoteItems : shared).filter(item => {
       const type = typeOf(item);
       const text = normalize([item.title,item.tags,['','фото картинка','gif гиф','видео video'][type]].join(' '));
-      return (!filter || filter === 4 || filter === type) && terms.every(t => text.includes(t));
+      return (!filter || filter === 4 || filter === type) && (globalQuery() || terms.every(t => text.includes(t)));
     });
     syncStatus();
     resetGrid();
     appendPage(0);
   }
   function appendPage(start) {
-    more.hidden=limit>=results.length;
+    more.hidden=limit>=results.length && !canExpandRemote();
+    more.disabled=extraRunning && limit>=results.length;
+    more.textContent=more.disabled
+      ? 'Загружаем ещё пины…'
+      : 'Показать ещё';
     const batch=document.createDocumentFragment();
     for (const item of results.slice(start,limit)) {
       const card = document.createElement('button');
@@ -290,6 +542,10 @@
   }
   more.onclick=()=>{
     if(more.hidden || panel.hidden)return;
+    if (limit >= results.length && canExpandRemote()) {
+      expandRemote();
+      return;
+    }
     const start=limit;
     limit+=36;
     appendPage(start);
@@ -299,8 +555,14 @@
       if(entries[0].isIntersecting)more.click();
     },{rootMargin:'500px'}).observe(more);
   }
-  filters.forEach((b,i) => b.onclick = () => { filter = i; limit=36; render(); });
-  search.oninput = ()=>{limit=36;render();};
+  filters.forEach((b,i) => b.onclick = () => { filter = i; limit=36; queueRemote(); });
+  search.oninput = ()=>{limit=36;queueRemote();};
+  search.addEventListener('keydown',e=>{
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      queueRemote(false,true);
+    }
+  });
   find('.media-close').onclick = () => dialog.close();
   dialog.onclose = () => detail.replaceChildren();
   function save(items,notice) {

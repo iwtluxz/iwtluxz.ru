@@ -27,4 +27,12 @@ for(const name of ['iwtlu','shakzy']){
 if((await readFile(join(root,'backend-config.js'),'utf8')).includes('provider: "postgres"')){
   await import('../ops/postgres/local-build.mjs');
 }
+// The dynamic picker renders the current page itself. Keep the full
+// fallback in the source tree for the standalone HTML and editor tools.
+const page = join(output, "index.html");
+const main = await readFile(page, "utf8");
+const picker = await readFile(join(output,"profile-decorations.js"),"utf8");
+if (main.includes('src="profile-decorations.js') && picker.includes('root.replaceChildren(shell)')) {
+  await writeFile(page, main.replace(/<!-- decoration-picker:start -->[\s\S]*?<!-- decoration-picker:end -->/, ""));
+}
 console.log(`Static site built: ${files.length} pages and scripts, plus public assets. Private data excluded.`);

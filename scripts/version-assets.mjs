@@ -14,6 +14,7 @@ shared.push('music-playlist.js','music-playlist.css');
 shared.push('profile-badge-overflow.js','profile-badge-overflow.css','login-gallery.js','login-gallery.css');
 shared.push('referral-auth.js','referral-init.js','profile-referral-display.js','referral-system.css');
 shared.push('assets/top.js','assets/top.css');
+shared.push('media-catalog.js','media-catalog.css');
 const profileMedia = ["img/mainavatar.gif", "img/mysoundicon.png", "sound/sound.mp3"];
 const hashes = new Map();
 for (const asset of [...shared, ...profileMedia]) {

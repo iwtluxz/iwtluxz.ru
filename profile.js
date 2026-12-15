@@ -310,7 +310,7 @@
       }));
     }
     waitForImage(byId("profileAvatar"));
-    waitForImage(byId("musicCover"));
+    // The player has a reserved cover slot. Slow artwork can finish after reveal.
     const url = assetUrl(site.background, "background");
     if (url && site.backgroundType === "video") {
       if (backgroundVideo.readyState < 2 && !backgroundVideo.error) {
@@ -423,7 +423,7 @@
         else finishInitialRender();
       } else {
         let timer;
-        const deadline = new Promise(resolve => {timer = setTimeout(resolve, 4000);});
+        const deadline = new Promise(resolve => {timer = setTimeout(resolve, 1500);});
         void Promise.race([Promise.allSettled([ready, prepareInitialMedia(site)]), deadline])
           .finally(() => clearTimeout(timer)).then(finishInitialRender, finishInitialRender);
       }

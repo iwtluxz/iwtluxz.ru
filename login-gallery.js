@@ -18,7 +18,7 @@
   videoHost.setAttribute("aria-hidden","true");
   videoHost.style.cssText = "position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none";
   root.append(videoHost);
-  let frameRequest = 0, lastFrame = 0;
+
   const enabled = () => !document.hidden && document.body.classList.contains("auth-locked");
   function sourceFor(url) {
     if (videoSources.has(url)) return videoSources.get(url);
@@ -26,10 +26,11 @@
     video.muted = true; video.defaultMuted = true; video.playsInline = true;
     video.loop = true; video.preload = "auto";
     video.setAttribute("muted",""); video.setAttribute("playsinline","");
-    const source = {video, targets:new Set(), failed:false, retries:0, retryAt:0};
+    const source = {video, targets:new Set(), failed:false, retries:0, frame:null,retry:null};
     videoSources.set(url,source);
     video.addEventListener("loadeddata", () => {source.failed=false; paintSource(source,true); syncPlayback();});
-    video.addEventListener("error", () => {source.failed=true; source.retryAt=Date.now()+15000;});
+    video.addEventListener("error", () => {source.failed=true; syncPlayback();});
+    video.addEventListener("playing", () => paintNext(source));
     video.src = url;
     videoHost.append(video);
     return source;
@@ -48,19 +49,28 @@
   function paintSource(source, all=false) {
     for(const target of source.targets) if(all || target.cover.dataset.visible==="true") paintTarget(source,target);
   }
-  function tick(now) {
-    frameRequest=0;
-    if(!enabled()) return;
-    if(now-lastFrame>=33) {
-      lastFrame=now;
-      for(const source of videoSources.values()) {
-        if(source.failed && source.retries<2 && Date.now()>=source.retryAt && [...source.targets].some(t=>t.cover.dataset.visible==="true")) {
-          source.retries++;source.failed=false;source.video.load();source.video.play()?.catch(()=>{});
-        }
+  function stopFrames(source) {
+    if (source.frame != null) {
+      if (source.video.cancelVideoFrameCallback) source.video.cancelVideoFrameCallback(source.frame);
+      else cancelAnimationFrame(source.frame);
+      source.frame = null;
+    }
+    clearTimeout(source.retry);
+    source.retry = null;
+  }
+  function paintNext(source) {
+    if (source.frame != null) return;
+    const v = source.video;
+    const draw = () => {
+      source.frame = null;
+      if (!enabled() || v.paused || source.failed) return;
+      if (source.time !== v.currentTime) {
+        source.time = v.currentTime;
         paintSource(source);
       }
-    }
-    frameRequest=requestAnimationFrame(tick);
+      paintNext(source);
+    };
+    source.frame = v.requestVideoFrameCallback ? v.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
   }
   function showVideo(cover) {
     if(coverTargets.has(cover)) return coverTargets.get(cover);
@@ -177,7 +187,7 @@
       }
     }
     syncPlayback();
-    const until = performance.now() + 4500;
+    const until = performance.now() + 900;
     function revealWhenReady() {
       if (epoch !== renderEpoch) return;
       const ready = avatars.every(img => img.complete) && [...initialImages].every(item => item.done) &&
@@ -208,7 +218,7 @@
     for (const source of videoSources.values()) { source.targets.clear(); source.video.pause(); }
     rows.replaceChildren();
     const profiles = shuffle(clean);
-    for(const profile of profiles){const url=safeImage(profile.background);if(url&&(profile.backgroundType==="video"||isVideo(url)))sourceFor(url);}
+
     // The wall is rotated, so add spare columns to cover the corners.
     const columnWidth = window.innerWidth < 700 ? 162 : 238;
     const rowCount = Math.min(16, Math.ceil(window.innerWidth / columnWidth) + 3);
@@ -262,11 +272,21 @@
     const on=enabled();
     for(const source of videoSources.values()){
       const visible=[...source.targets].some(target=>target.cover.dataset.visible==="true");
-      if(on && visible && !source.failed){if(source.video.paused)source.video.play()?.catch(()=>{});}
-      else source.video.pause();
+      if (!on || !visible || source.failed) {
+        stopFrames(source);
+        source.video.pause();
+        if (on && visible && source.failed && source.retries < 2) {
+          source.retry = setTimeout(() => {
+            source.retry = null;
+            source.retries++;
+            source.failed = false;
+            source.video.load();
+            syncPlayback();
+          },15000);
+        }
+      } else if (source.video.paused) source.video.play()?.catch(()=>{});
+      else paintNext(source);
     }
-    if(on && !frameRequest)frameRequest=requestAnimationFrame(tick);
-    else if(!on && frameRequest){cancelAnimationFrame(frameRequest);frameRequest=0;}
   }
   document.addEventListener("visibilitychange",syncPlayback);
   new MutationObserver(syncPlayback).observe(document.body,{attributes:true,attributeFilter:["class"]});
