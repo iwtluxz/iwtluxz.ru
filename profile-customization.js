@@ -644,7 +644,12 @@
       }
       if (nodes.nicknameBadges) {
         const selected = Array.isArray(site.profileBadges) ? [...new Set(site.profileBadges)].filter(id => Object.hasOwn(decorations, id)).slice(0, 7) : [];
-        nodes.nicknameBadges.replaceChildren(...selected.map(id => badge(`${decorations[id][0]} · украшение`, icon(decorations[id][1]), "decoration")));
+        nodes.nicknameBadges.replaceChildren(...selected.map(id => {
+          const item=badge(`${decorations[id][0]} · украшение`, icon(decorations[id][1]), "decoration");
+          const color=site.profileBadgeColors?.[id];
+          if(/^#[a-f0-9]{6}$/i.test(color||''))item.style.setProperty('color',color,'important');
+          return item;
+        }));
         nodes.nicknameBadges.hidden = !selected.length;
       }
       if (nodes.discordCard) {
