@@ -17,11 +17,6 @@
   "avatarDecoration": null,
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
   "status": "dnd",
-  "activity": {
-    "type": 2,
-    "name": "Dotify",
-    "details": "Пойдем со мною - урал гайсин",
-    "state": "reyyy"
-  },
-  "updatedAt": 1797353845778
+  "activity": null,
+  "updatedAt": 1797407434902
 }
