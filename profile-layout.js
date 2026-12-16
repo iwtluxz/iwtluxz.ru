@@ -148,31 +148,10 @@
       gridNode.style.backgroundPosition=`${innerWidth/2}px ${innerHeight/2}px`;
       guidesNode.style.color=grid.color;guidesNode.style.opacity=String(Math.min(1,grid.opacity/100+.35));
     }
-    function renderViewsDock(){
-      const node=nodes.get('views');if(!node)return;
-      // The counter lives outside the scaled profile and shares the player's viewport row.
-      node.style.setProperty('translate',originals.get(node)?.translate||'none');
-      node.style.setProperty('--views-dock-top','auto');
-      node.style.setProperty('--views-dock-bottom','max(30px, env(safe-area-inset-bottom))');
-      const box=node.getBoundingClientRect();if(!box.width||!box.height)return;
-      const scroll=overflow?window.scrollY||0:0;
-      const players=document.querySelectorAll?.('.music-player, .track-card, .service-player')||[];
-      for(const player of players){
-        if(player.hidden)continue;
-        const style=getComputedStyle(player),rect=player.getBoundingClientRect();
-        if(style.display==='none'||(!preparing&&style.visibility==='hidden')||!rect.width||!rect.height||rect.bottom+scroll<0||rect.top+scroll>innerHeight)continue;
-        const overlaps=rect.left<box.right+14&&rect.right>box.left-14;
-        const top=overlaps?rect.top+scroll-box.height-12:rect.top+scroll+(rect.height-box.height)/2;
-        node.style.setProperty('--views-dock-top',Math.round(Math.max(8,Math.min(innerHeight-box.height-8,top)))+'px');
-        node.style.setProperty('--views-dock-bottom','auto');
-        break;
-      }
-    }
     function renderPositions(){
       raf=0;
       refreshPlayer();
-      for(const key of nodes.keys())if(key!=='views')renderPoint(key);
-      renderViewsDock();renderPoint('views');
+      for(const key of nodes.keys())renderPoint(key);
       const scroll=overflow?window.scrollY||0:0,blocks=[],diamonds=[];
       const awaitingEntry=!document.body.classList.contains('is-entered')&&document.querySelector('#entryOverlay:not([hidden])');
       const profile=awaitingEntry?document.querySelector('#profile'):null;
@@ -186,9 +165,10 @@
         const order=modelVersion>=2&&point?(.5+point.y/80)*(overflow?layoutHeight:innerHeight):rect.top+scroll+rect.height/2;
         blocks.push({key,node,order,rect:{left:rect.left,top:rect.top+scroll,width:rect.width,height:rect.height}});
       }
-      const rank=key=>key==='volume'?keys.length:keys.indexOf(key);
-      const active=editing?selected:'';
-      blocks.sort((a,b)=>Number(a.key===active)-Number(b.key===active)||rank(a.key)-rank(b.key));
+      // Resolve in the same order during drag, after release and on the public page.
+      // Moving the player can only displace the player itself.
+      const rank=key=>key==='player'?keys.length+1:key==='volume'?keys.length:keys.indexOf(key);
+      blocks.sort((a,b)=>rank(a.key)-rank(b.key));
       const requiredHeight=Math.max(innerHeight,Math.ceil(blocks.reduce((sum,block)=>sum+block.rect.height+10,10)));
       if(overflow&&layoutHeight!==requiredHeight){layoutHeight=requiredHeight;scheduleRender();return false;}
       const resolved=resolveOverlaps(blocks,overflow?layoutHeight:innerHeight,overflow);
@@ -333,13 +313,13 @@
       const node=blockFrom(event),direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];if(!node||!direction)return;
       event.preventDefault();event.stopPropagation();convertLegacy();prepareBadgeEdit(node);setSelected(node.dataset.layoutBlock);
       const point=centerPoint(node),step=event.shiftKey?(grid.snap?grid.step:10):1;
-      setPoint(node.dataset.layoutBlock,cleanPoint(point.x+direction[0]*step/innerWidth*80,point.y+direction[1]*step/coordinateHeight(node.dataset.layoutBlock)*80));renderPoint(node.dataset.layoutBlock);publishBlock(node.dataset.layoutBlock);
+      setPoint(node.dataset.layoutBlock,cleanPoint(point.x+direction[0]*step/innerWidth*80,point.y+direction[1]*step/coordinateHeight(node.dataset.layoutBlock)*80));renderPositions();publishBlock(node.dataset.layoutBlock);
     },{capture:true,signal:signal.signal});
     function setGrid(value){grid=normalizeGrid({...grid,...value});renderGrid();}
     function align(axis){
       if(!editing||!nodes.has(selected)||!['horizontal','vertical','both'].includes(axis))return;
       convertLegacy();prepareBadgeEdit(nodes.get(selected));const point=centerPoint(nodes.get(selected));if(axis==='horizontal'||axis==='both')point.x=0;if(axis==='vertical'||axis==='both')point.y=overflow?cleanPoint(0,((innerHeight/2+(window.scrollY||0))/coordinateHeight(selected)-.5)*80).y:0;
-      setPoint(selected,point);renderPoint(selected);publishBlock(selected);
+      setPoint(selected,point);renderPositions();publishBlock(selected);
     }
     addEventListener('message',event=>{
       if(!preview||event.source!==window.parent||event.origin!==location.origin)return;

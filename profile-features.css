@@ -99,3 +99,26 @@ body.iwtxz-music-reacting .profile-avatar-frame::before, body.iwtxz-music-reacti
 .iwtxz-account-level { display: inline-flex; align-items: center; padding: 5px 10px; border: 1px solid #ffffff3a; border-radius: 999px; background: #08080bbd; color: var(--level-color, #eee8ff); font-size: 10px; letter-spacing: .03em; box-shadow: 0 0 18px color-mix(in srgb, currentColor 20%, transparent); }
 .iwtxz-account-level[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .iwtxz-time-overlay { transition: none; } }
+
+.profile-avatar-frame .profile-identity-tip {
+  position:absolute;z-index:20;left:50%;bottom:calc(100% + max(14px, 23%));top:auto;
+  transform:translate(-50%,5px);
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:32px;padding:8px 14px;border:1px solid #ffffff36;border-radius:11px;
+  background:linear-gradient(165deg,#242426f5,#09090af5);color:#fff;
+  box-shadow:0 6px 24px #0008,inset 0 1px 0 #ffffff13;
+  font:400 12px/1.5 "Minecraft","Trebuchet MS",sans-serif;
+  letter-spacing:.025em;white-space:nowrap;pointer-events:none;
+  opacity:0;transition:opacity .18s ease,transform .18s ease;
+}
+.profile-avatar-frame .profile-identity-tip[data-kind="developer"] {border-color:#ffffff60;box-shadow:0 6px 24px #0009,0 0 12px #ffffff18,inset 0 1px 0 #ffffff20}
+.profile-avatar-frame .profile-identity-tip[data-kind="uid"] {font-size:11px;letter-spacing:.07em;padding:7px 13px;min-height:28px}
+.profile-avatar-frame:is(:hover,:focus-within) .profile-identity-tip {opacity:1;transform:translate(-50%,0)}
+.iwtxz-layout-editing .profile-avatar-frame .profile-identity-tip {display:none}
+.profile-identity-tip img {width:20px;height:20px;object-fit:contain;flex:none}
+@media (hover:none) {
+  .profile-avatar-frame .profile-identity-tip {opacity:1;transform:translate(-50%,0)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .profile-avatar-frame .profile-identity-tip {transition:none}
+}

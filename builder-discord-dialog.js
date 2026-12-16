@@ -55,6 +55,34 @@
   preview.append(previewTitle, previewCard, previewHint);
   const content = make("div", "discord-settings-content");
   settings.querySelector("h3")?.remove();
+  // Import the user's explicitly copied Discord bio without accessing Discord tokens.
+  const bio = document.getElementById("discordBio");
+  if (bio) {
+    const field = bio.closest("label");
+    const tools = make("div", "discord-bio-import");
+    tools.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 12px";
+    const source = make("a", "button small", "Открыть Discord ↗");
+    source.href = "https://discord.com/app"; source.target = "_blank"; source.rel = "noopener noreferrer";
+    const paste = make("button", "button small", "Вставить описание из Discord");
+    paste.type = "button";
+    const info = make("p", "hint", "Скопируй своё «О себе» в Discord, затем нажми «Вставить». Текст останется в черновике.");
+    info.setAttribute("role","status"); info.style.cssText = "flex-basis:100%;margin:0";
+    paste.addEventListener("click", async () => {
+      try {
+        const value = (await navigator.clipboard.readText()).trim();
+        if (!value) { info.textContent = "Буфер обмена пуст."; return; }
+        bio.value = value.slice(0, bio.maxLength > 0 ? bio.maxLength : 500);
+        bio.dispatchEvent(new Event("input",{bubbles:true}));
+        bio.dispatchEvent(new Event("change",{bubbles:true}));
+        info.textContent = value.length > bio.value.length ? "Описание вставлено, лишний текст сокращён до лимита." : "Описание импортировано. Примени изменения для публикации.";
+      } catch {
+        bio.focus(); info.textContent = "Браузер не разрешил чтение буфера. Вставь скопированное описание через Ctrl+V.";
+      }
+    });
+    tools.append(source,paste,info);
+    field?.after(tools);
+  }
+
   content.append(description, preview, visibility, settings);
   const footer = make("footer", "discord-settings-footer");
   const doneButton = make("button", "button primary", "Готово");

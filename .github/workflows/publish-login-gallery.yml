@@ -1,0 +1,103 @@
+name: Publish faster login gallery and identity badge
+on:
+  push:
+    branches:
+      - editor/consistent-layout-uid
+    paths:
+      - .github/workflows/publish-login-gallery.yml
+permissions:
+  contents: read
+concurrency:
+  group: iwtxz-site-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare identical static release with profile identity badge
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          set -Eeuo pipefail
+          node --check profile.js
+          node --check login-gallery.js
+          python3 - <<'PY'
+          import os, pathlib, shlex, subprocess, json
+          remote = r'''
+          import hashlib, io, os, pathlib, re, stat, sys, tarfile, tempfile, json
+          sha = sys.argv[1]
+          assert re.fullmatch(r"[0-9a-f]{40}", sha)
+          release = pathlib.Path("/var/www/iwtxz-site/current").resolve(strict=True)
+          assert release == pathlib.Path("/var/www/iwtxz-site/releases/e9e6f5172cc1eb416900fb9cdd351d34f036f572-20261214T160159Z"), "Production release changed; refusing stale deployment"
+          patches = {name: content.encode() for name,content in json.load(sys.stdin).items()}
+          assert set(patches) == {"profile.js","profile-features.css","login-gallery.js"}
+          assert b"UID: #" in patches["profile.js"]
+          assert b"pendingVideos" in patches["login-gallery.js"]
+          assert b"bottom:calc(100% + max(14px, 23%))" in patches["profile-features.css"]
+          assert all((release / name).is_file() for name in patches)
+          assert b'provider: "postgres"' in (release / "backend-config.js").read_bytes()
+          digests = {name.encode():hashlib.sha256(data).hexdigest()[:12].encode() for name,data in patches.items()}
+          pattern = rb'(profile\.js|profile-features\.css|login-gallery\.js)(?:\?v=[a-zA-Z0-9_-]+)?(?=["\x27])'
+          changed = 0
+          incoming = pathlib.Path("/home/deploy/incoming")
+          incoming.mkdir(exist_ok=True)
+          destination = incoming / ("iwtxz-site-" + sha + ".tar.gz")
+          fd, temp = tempfile.mkstemp(dir=incoming, prefix=".css-release-")
+          os.close(fd)
+          try:
+              with tarfile.open(temp, "w:gz", compresslevel=3) as archive:
+                  for item in sorted(release.rglob("*")):
+                      relative = item.relative_to(release)
+                      assert not item.is_symlink(), "Unexpected symlink in static release"
+                      assert item.is_dir() or item.is_file(), "Unexpected special file in static release"
+                      # Match build-static.mjs: .nojekyll is a legitimate public file.
+                      # Never package other dotfiles (including deployment metadata).
+                      if relative.as_posix() != ".nojekyll" and any(part.startswith(".") for part in relative.parts):
+                          continue
+                      info = archive.gettarinfo(str(item), arcname="./" + relative.as_posix())
+                      if relative.as_posix() in patches:
+                          data = patches[relative.as_posix()]
+                      elif item.is_file() and item.suffix == ".html":
+                          data, count = re.subn(pattern, lambda m: m.group(1) + b"?v=" + digests[m.group(1)], item.read_bytes())
+                          changed += count
+                      else:
+                          data = None
+                      if data is not None:
+                          info.size = len(data)
+                          archive.addfile(info, io.BytesIO(data))
+                      elif item.is_file():
+                          with item.open("rb") as f: archive.addfile(info, f)
+                      else:
+                          archive.addfile(info)
+              assert changed > 0, "Stylesheet version not found"
+              assert pathlib.Path("/var/www/iwtxz-site/current").resolve() == release
+              os.chmod(temp, 0o600)
+              os.replace(temp, destination)
+              print("Prepared release; changed stylesheet and cache references only")
+          finally:
+              if os.path.exists(temp): os.unlink(temp)
+          '''
+          compile(remote, "remote_release.py", "exec")
+          args = ["ssh", "-i", os.path.expanduser("~/.ssh/id_ed25519"), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=20", "-o", "ServerAliveCountMax=6", os.environ["VPS_USER"]+"@"+os.environ["VPS_HOST"]]
+          sha = shlex.quote(os.environ["GITHUB_SHA"])
+          command = "python3 -c "+shlex.quote(remote)+" "+sha+" && test \"$(readlink -f /var/www/iwtxz-site/current)\" = /var/www/iwtxz-site/releases/e9e6f5172cc1eb416900fb9cdd351d34f036f572-20261214T160159Z && sudo -n /usr/local/sbin/iwtxz-site-deploy "+sha
+          subprocess.run(args + [command], input=json.dumps({name:pathlib.Path(name).read_text() for name in ["profile.js","profile-features.css","login-gallery.js"]}).encode(), check=True)
+          PY
+          for asset in profile.js profile-features.css login-gallery.js; do
+            curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "https://iwtxz.su/$asset?hotfix=$GITHUB_SHA" -o "$RUNNER_TEMP/live-asset"
+            cmp "$asset" "$RUNNER_TEMP/live-asset"
+          done
+          curl -fsS --max-time 20 https://iwtxz.su/backend-config.js | grep -F 'provider: "postgres"' >/dev/null
+          echo "Public modal assets match committed assets; PostgreSQL configuration preserved"

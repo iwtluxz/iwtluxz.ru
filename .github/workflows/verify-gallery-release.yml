@@ -1,0 +1,51 @@
+name: Verify installed gallery and identity release
+on:
+  push:
+    branches:
+      - editor/consistent-layout-uid
+    paths:
+      - .github/workflows/verify-gallery-release.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify installed files and local HTTPS without redeploying
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          set -Eeuo pipefail
+          sha256sum profile.js profile-features.css login-gallery.js > "$RUNNER_TEMP/expected"
+          ssh -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 "${VPS_USER}@${VPS_HOST}" '
+            set -eu
+            cd /var/www/iwtxz-site/current
+            test "$(pwd -P)" = /var/www/iwtxz-site/releases/41816fe9f1854921c49893d9561a2f91905b7d89-20261214T170405Z
+            sha256sum -c -
+            systemctl is-active nginx
+            grep -F '\''provider: "postgres"'\'' backend-config.js >/dev/null
+            for asset in profile.js profile-features.css login-gallery.js; do
+              curl -fsS --resolve iwtxz.su:443:127.0.0.1 --connect-timeout 8 --max-time 15 "https://iwtxz.su/$asset?verify=41816fe" | cmp "$asset" -
+              echo "$asset: local HTTPS matches deployed file"
+            done
+          ' < "$RUNNER_TEMP/expected"
+      - name: Verify public HTTPS from GitHub
+        run: |
+          set -euo pipefail
+          for asset in profile.js profile-features.css login-gallery.js; do
+            curl -fsS --connect-timeout 10 --max-time 20 --retry 2 --retry-delay 2 "https://iwtxz.su/$asset?verify=41816fe" -o "$RUNNER_TEMP/public"
+            cmp "$asset" "$RUNNER_TEMP/public"
+            echo "$asset: public HTTPS matches"
+          done
