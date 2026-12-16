@@ -359,3 +359,23 @@ test('Discord layout changes animate independently of hover and identical target
   assert.equal(animations[0].cancelled,false);
   layout.dispose();assert.equal(animations[0].cancelled,true);
 });
+
+test('views keep their anchor when the player is dragged across them',()=>{
+  for(const preview of [true,false]){
+    const views=nodeFixture({left:16,top:540,width:100,height:30});
+    const player=nodeFixture({left:180,top:518,width:440,height:60});
+    const page=fixture(preview,null,views.node);
+    const query=page.document.querySelector;
+    page.document.querySelector=selector=>selector.includes('.music-player')?player.node:query(selector);
+    page.document.querySelectorAll=selector=>selector.includes('.music-player')?[player.node]:[];
+    const layout=page.api.create();
+    for(const y of [10,34,0]){
+      layout.apply({layoutVersion:2,objectPositions:{player:{x:-16,y}}});
+      if(preview)layout.setEditing(true);
+      page.flush();page.flush();
+      assert.equal(views.node.getBoundingClientRect().top,540);
+      assert.equal(views.node.getBoundingClientRect().left,16);
+    }
+    layout.dispose();
+  }
+});
