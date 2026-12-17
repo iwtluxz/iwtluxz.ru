@@ -13,7 +13,11 @@
       "label": "HypeSquad Bravery"
     }
   ],
-  "primaryGuild": null,
+  "primaryGuild": {
+    "guildId": "1315970305243746388",
+    "tag": ".. ‼",
+    "badge": "6c6c2d3b418835606a087195e005330b"
+  },
   "avatarDecoration": {
     "asset": "a_d260c70fa8f38c499fa452c3cbdc5a0c",
     "skuId": "1252404760448077864"
@@ -22,5 +26,5 @@
   "status": "offline",
   "activity": null,
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1797488195848
+  "updatedAt": 1797513213888
 }
