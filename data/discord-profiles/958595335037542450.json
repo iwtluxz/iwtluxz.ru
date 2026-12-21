@@ -16,7 +16,12 @@
   "primaryGuild": null,
   "avatarDecoration": null,
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
-  "status": "offline",
-  "activity": null,
-  "updatedAt": 1797799523968
+  "status": "dnd",
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "Bad Bunny - DtMF (8D AUDIO)",
+    "state": "niceapoaiwuw"
+  },
+  "updatedAt": 1797846164724
 }
