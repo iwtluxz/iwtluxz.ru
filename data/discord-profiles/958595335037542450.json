@@ -17,6 +17,11 @@
   "avatarDecoration": null,
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
   "status": "dnd",
-  "activity": null,
-  "updatedAt": 1797926230853
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "jessie + jessie luck",
+    "state": "FORTUNA 812"
+  },
+  "updatedAt": 1797953357115
 }
