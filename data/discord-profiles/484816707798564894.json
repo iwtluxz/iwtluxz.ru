@@ -23,8 +23,13 @@
     "skuId": "1252404760448077864"
   },
   "statusText": "ww basedgod life",
-  "status": "offline",
-  "activity": null,
+  "status": "idle",
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "СЕРЕГА ПИРАТ - НУ ГДЕ МОЯ НОГА",
+    "state": "ImperIalNo0b"
+  },
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1798091756199
+  "updatedAt": 1798117095454
 }
