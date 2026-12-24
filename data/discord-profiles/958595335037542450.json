@@ -18,10 +18,10 @@
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
   "status": "dnd",
   "activity": {
-    "type": 0,
-    "name": "Minecraft",
-    "details": "",
-    "state": ""
+    "type": 2,
+    "name": "Dotify",
+    "details": "По улице иду я",
+    "state": "CUPSIZE"
   },
-  "updatedAt": 1798117093640
+  "updatedAt": 1798140157267
 }
