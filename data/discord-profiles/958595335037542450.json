@@ -16,7 +16,12 @@
   "primaryGuild": null,
   "avatarDecoration": null,
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
-  "status": "offline",
-  "activity": null,
-  "updatedAt": 1798155442587
+  "status": "dnd",
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "Warmth",
+    "state": "C418"
+  },
+  "updatedAt": 1798195701512
 }
