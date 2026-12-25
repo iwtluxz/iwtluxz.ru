@@ -18,10 +18,10 @@
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
   "status": "dnd",
   "activity": {
-    "type": 2,
-    "name": "Dotify",
-    "details": "Warmth",
-    "state": "C418"
+    "type": 0,
+    "name": "ROBLOX",
+    "details": "",
+    "state": ""
   },
-  "updatedAt": 1798195701512
+  "updatedAt": 1798219467101
 }
