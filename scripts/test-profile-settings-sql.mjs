@@ -154,3 +154,33 @@ test("profile effects migration preserves old data, round-trips features, valida
     });
   } finally { await db.close(); }
 });
+
+test('UID is permanent, unique, assigned on migration and never accepted from the editor',async()=>{
+  const db=new PGlite();
+  try{
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role;
+      create schema auth; create schema storage;
+      create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb default '{}', raw_app_meta_data jsonb default '{}');
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      grant usage on schema auth to anon, authenticated;
+      create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+      create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
+      create function storage.foldername(value text) returns text[] language sql immutable as $$ select string_to_array(value,'/') $$;`);
+    const migration=await readFile(new URL('../supabase/migrations/20261214_profile_uid_colors.sql',import.meta.url),'utf8');
+    await db.exec(setup.slice(0,setup.lastIndexOf(migration)));
+    const register=(id,name)=>db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)',[id,name+'@accounts.iwtxz.ru',JSON.stringify({username:name})]);
+    await register(alice,'alice');
+    await db.exec(`select set_config('request.jwt.claim.sub','${alice}',false); select public.builder_save_profile('{}');select public.builder_publish_profile();`);
+    await db.exec(migration);await db.exec(migration);
+    assert.equal((await db.query('select settings from public.profile_published')).rows[0].settings.profileUid,'1');
+    await register(bob,'bob');
+    assert.equal((await db.query("select profile_uid::text as uid from public.profile_accounts where username='bob'")).rows[0].uid,'2');
+    await assert.rejects(db.exec("update public.profile_accounts set profile_uid=9"));
+    await db.exec("set role authenticated");
+    await assert.rejects(db.exec(`select public.builder_save_profile('{"profileBadgeColors":{"star":"red"}}')`));
+    await db.exec(`select public.builder_save_profile('{"profileUid":"99","profileBadges":["star"],"profileBadgeColors":{"star":"#123abc"}}');select public.builder_publish_profile();`);
+    const site=(await db.query('select settings from public.profile_published')).rows[0].settings;
+    assert.equal(site.profileUid,'1');assert.equal(site.profileBadgeColors.star,'#123abc');
+  }finally{await db.close();}
+});

@@ -28,7 +28,8 @@ async function publicConfig(root) {
   const context = { window: {} };
   vm.runInNewContext(await readFile(join(root, "backend-config.js"), "utf8"), context, { timeout: 1000 });
   const config = context.window.IWTXZ_BACKEND_CONFIG;
-  if (config?.provider !== "supabase" || typeof config.url !== "string" || typeof config.publishableKey !== "string") {
+  const own=config?.provider==="postgres" && config.url==="https://iwtxz.su" && config.publishableKey==="public-site";
+  if (!own && config?.provider !== "supabase" || typeof config.url !== "string" || typeof config.publishableKey !== "string") {
     throw new Error("A public Supabase configuration is required to sync profile routes.");
   }
   const url = new URL(config.url);
@@ -36,7 +37,7 @@ async function publicConfig(root) {
     throw new Error("The public Supabase URL must be an HTTPS origin.");
   }
   const key = config.publishableKey;
-  let isPublic = key.startsWith("sb_publishable_");
+  let isPublic = own || key.startsWith("sb_publishable_");
   if (!isPublic && key.split(".").length === 3) {
     try { isPublic = JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString()).role === "anon"; } catch { /* Not a public JWT. */ }
   }
@@ -84,7 +85,7 @@ function renderRoute(template, username) {
 }
 
 /** Build public HTML entry points, leaving every hand-written page untouched. */
-export async function syncProfileRoutes({ root = projectRoot, fetch: fetchImpl = globalThis.fetch } = {}) {
+export async function syncProfileRoutes({ root = projectRoot, onPublished, fetch: fetchImpl = globalThis.fetch } = {}) {
   root = await realpath(resolve(root));
   const config = await publicConfig(root);
   const template = await readFile(join(root, "profile.html"), "utf8");
@@ -109,6 +110,7 @@ export async function syncProfileRoutes({ root = projectRoot, fetch: fetchImpl =
 
   // Complete and validate every API page before writing or removing any file.
   const usernames = await publishedUsernames(config, fetchImpl);
+  onPublished?.(usernames);
   const result = { created: 0, updated: 0, removed: 0, skipped: 0 };
   for (const username of usernames) {
     if (blocked.has(username)) { result.skipped += 1; continue; }
@@ -140,7 +142,9 @@ export async function syncProfileRoutes({ root = projectRoot, fetch: fetchImpl =
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const result = await syncProfileRoutes();
+    const shared = [];
+    const result = await syncProfileRoutes({onPublished: names => shared.push(...names)});
+    await writeFile(join(projectRoot,'.published-routes.json'),JSON.stringify(shared));
     console.log(`Profile routes: ${result.created} created, ${result.updated} updated, ${result.removed} removed, ${result.skipped} preserved.`);
   } catch (error) {
     console.error(error.message);

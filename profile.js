@@ -220,6 +220,32 @@
     }
   }
 
+  // Resume only when the page itself expects video playback. Never reload
+  // a healthy stream or discard buffered data during ordinary buffering.
+  let previousTime=-1, stalledSince=0, lastRecovery=-Infinity;
+  function recoverBackground(){
+    if(!entered || previewSuspended || document.hidden || reducedMotion.matches ||
+       backgroundVideo.hidden || currentSite?.backgroundType!=='video'){
+      stalledSince=0;previousTime=-1;return;
+    }
+    const now=performance.now();
+    if(previousTime!==backgroundVideo.currentTime){
+      previousTime=backgroundVideo.currentTime;stalledSince=now;
+    }
+    if(backgroundVideo.paused&&!backgroundVideo.error)void backgroundVideo.play().catch(()=>{});
+    if(now-stalledSince<6000 || now-lastRecovery<30000)return;
+    lastRecovery=now;
+    if(backgroundVideo.error || backgroundVideo.readyState<2){
+      backgroundVideo.load();
+    }else if(backgroundVideo.buffered.length && Number.isFinite(backgroundVideo.duration)){
+      try{backgroundVideo.currentTime=(previousTime+.05)%backgroundVideo.duration;}catch{}
+    }
+    void backgroundVideo.play().catch(()=>{});
+  }
+  window.setInterval(recoverBackground,2000);
+  window.addEventListener('pageshow',recoverBackground);
+  backgroundVideo.addEventListener('canplay',recoverBackground);
+
   function prepareStaticBackground() {
     if (!reducedMotion.matches || currentSite?.backgroundType !== "video" || backgroundVideo.hidden) return;
     backgroundVideo.pause();
@@ -317,6 +343,21 @@
     setLink("steamLink", site.steam);
     window.IwtxzProfileFeatures?.renderSocials(document.querySelector(".profile-socials"), site);
     customization?.apply(site);
+    const frame=byId('profileAvatar').closest('.profile-avatar-frame');
+    const developer=site.owner==='iwtlu';
+    const uid=String(site.profileUid||'');
+    frame?.querySelector('.profile-identity-tip')?.remove();
+    if(frame && (developer || /^[1-9]\d*$/.test(uid))) {
+      const tip=document.createElement('span');
+      tip.className='profile-identity-tip';
+      tip.textContent=developer?'Активный разработчик':'UID '+uid.padStart(2,'0');
+      if(developer){
+        const icon=document.createElement('img');
+        icon.src='img/curomi.gif';icon.alt='';tip.append(icon);
+      }
+      frame.tabIndex=0;
+      frame.append(tip);
+    }
     window.IwtxzProfileFeatures?.showProfileViews(site, { preview: isPreview });
     fitProfileName();
     applyMusicTrack(site);
