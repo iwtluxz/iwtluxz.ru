@@ -1,0 +1,1 @@
+{"name":"iwtxz-postgres-import","private":true,"type":"module","dependencies":{"arctic":"^3.7.0","bcryptjs":"^3.0.3","nodemailer":"^10.6.7","pg":"8.16.3"}}

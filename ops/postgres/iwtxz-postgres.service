@@ -1,0 +1,17 @@
+[Unit]
+Description=iwtxz private PostgreSQL
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/iwtxz-current
+Environment=LD_LIBRARY_PATH=%h/iwtxz-current/runtime/usr/lib/x86_64-linux-gnu
+ExecStart=%h/iwtxz-current/runtime/usr/lib/postgresql/16/bin/postgres -D %h/iwtxz-current/data
+KillSignal=SIGINT
+KillMode=mixed
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
