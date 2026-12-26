@@ -16,12 +16,7 @@
   "primaryGuild": null,
   "avatarDecoration": null,
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
-  "status": "dnd",
-  "activity": {
-    "type": 0,
-    "name": "ROBLOX",
-    "details": "",
-    "state": ""
-  },
-  "updatedAt": 1798219467101
+  "status": "offline",
+  "activity": null,
+  "updatedAt": 1798250674001
 }
