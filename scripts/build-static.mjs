@@ -1,4 +1,4 @@
-import { cp, mkdir, readdir, rm } from "node:fs/promises";
+import { readFile, writeFile, cp, mkdir, readdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,5 +12,16 @@ const files = (await readdir(root, { withFileTypes: true }))
   .map((entry) => entry.name);
 for (const name of [...files, "img", "font", "sound", "vendor", "assets", "data/discord-profiles"]) {
   await cp(join(root, name), join(output, name), { recursive: true });
+}
+// Hand-written originals remain untouched. Only published builder profiles
+// use the editor's renderer in the production artifact.
+const published=JSON.parse(await readFile(join(root,'.published-routes.json'),'utf8').catch(error=>{
+  if(error.code==='ENOENT')return '[]';
+  throw error;
+}));
+const template=await readFile(join(root,'profile.html'),'utf8');
+for(const name of ['iwtlu','shakzy']){
+  if(published.includes(name))await writeFile(join(output,name+'.html'),
+    template.replace('<head>', '<head>\n  <meta name="iwtxz-profile" content="'+name+'">'));
 }
 console.log(`Static site built: ${files.length} pages and scripts, plus public assets. Private data excluded.`);

@@ -84,7 +84,7 @@ function renderRoute(template, username) {
 }
 
 /** Build public HTML entry points, leaving every hand-written page untouched. */
-export async function syncProfileRoutes({ root = projectRoot, fetch: fetchImpl = globalThis.fetch } = {}) {
+export async function syncProfileRoutes({ root = projectRoot, onPublished, fetch: fetchImpl = globalThis.fetch } = {}) {
   root = await realpath(resolve(root));
   const config = await publicConfig(root);
   const template = await readFile(join(root, "profile.html"), "utf8");
@@ -109,6 +109,7 @@ export async function syncProfileRoutes({ root = projectRoot, fetch: fetchImpl =
 
   // Complete and validate every API page before writing or removing any file.
   const usernames = await publishedUsernames(config, fetchImpl);
+  onPublished?.(usernames);
   const result = { created: 0, updated: 0, removed: 0, skipped: 0 };
   for (const username of usernames) {
     if (blocked.has(username)) { result.skipped += 1; continue; }
@@ -140,7 +141,9 @@ export async function syncProfileRoutes({ root = projectRoot, fetch: fetchImpl =
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const result = await syncProfileRoutes();
+    const shared = [];
+    const result = await syncProfileRoutes({onPublished: names => shared.push(...names)});
+    await writeFile(join(projectRoot,'.published-routes.json'),JSON.stringify(shared));
     console.log(`Profile routes: ${result.created} created, ${result.updated} updated, ${result.removed} removed, ${result.skipped} preserved.`);
   } catch (error) {
     console.error(error.message);
