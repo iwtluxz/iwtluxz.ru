@@ -16,7 +16,12 @@
   "primaryGuild": null,
   "avatarDecoration": null,
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
-  "status": "offline",
-  "activity": null,
-  "updatedAt": 1798385404222
+  "status": "dnd",
+  "activity": {
+    "type": 2,
+    "name": "Dotify",
+    "details": "INTO THE GRAND LINE/WuTang [DNB INTRO]",
+    "state": "Night At The Oscars 🎬"
+  },
+  "updatedAt": 1798401402834
 }

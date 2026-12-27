@@ -24,12 +24,7 @@
   },
   "statusText": "ww basedgod life",
   "status": "idle",
-  "activity": {
-    "type": 0,
-    "name": "Majestic RP",
-    "details": "Странствует по миру",
-    "state": "На сервере Orlando"
-  },
+  "activity": null,
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1798385405924
+  "updatedAt": 1798401404644
 }
