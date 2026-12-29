@@ -16,7 +16,12 @@
   "primaryGuild": null,
   "avatarDecoration": null,
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
-  "status": "offline",
-  "activity": null,
-  "updatedAt": 1798515884811
+  "status": "dnd",
+  "activity": {
+    "type": 0,
+    "name": "Need for Speed: Hot Pursuit - Remastered",
+    "details": "",
+    "state": ""
+  },
+  "updatedAt": 1798544529617
 }
