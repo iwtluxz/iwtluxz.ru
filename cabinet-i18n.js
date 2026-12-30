@@ -1,6 +1,11 @@
 (() => {
   "use strict";
   const translations = {
+    "Топ профилей ↗":"Top profiles ↗", "Редактор страницы":"Page editor", "Открыть превью":"Open preview",
+    "Аватар, ник, значки":"Avatar, name, badges", "Фон, цвета, шрифты":"Background, colors, fonts",
+    "Анимации и курсор":"Animations and cursor", "Треки и плеер":"Tracks and player", "Ссылки и Discord":"Links and Discord",
+    "Личный кабинет":"Personal settings", "Рефералы":"Referrals", "Приглашения и Diamond":"Invites and Diamond",
+    "Почта и пароль":"Email and password", "Выбери значок и нажми на кружок рядом, чтобы изменить цвет.":"Choose a badge and click the circle next to it to change its color.",
     "Язык кабинета": "Dashboard language",
     "Моя страница": "My page", "Профиль": "Profile", "Эффекты": "Effects", "Оформление": "Appearance", "Музыка": "Music", "Соцсети": "Social links", "Реферальная система": "Referrals", "Аккаунт": "Account",
     "Разделы кабинета": "Dashboard sections", "Настройки страницы": "Page settings", "IWTXZ / ЗИМНИЙ СЕЗОН": "IWTXZ / WINTER SEASON", "Черновик": "Draft", "Черновик сохранён": "Draft saved", "Есть изменения": "Unsaved changes",
@@ -113,7 +118,7 @@
   const languageCode = document.getElementById("cabinetLanguageCode");
   const chrome = document.querySelector(".iwtxz-site-chrome");
   if (chrome && languageControl) chrome.insertBefore(languageControl, chrome.querySelector(".site-project-telegram"));
-  const roots = [...document.querySelectorAll(".requires-auth, #accountControls")];
+  const roots = [...document.querySelectorAll(".requires-auth, #accountControls, .top-ranking-link")];
   const original = new WeakMap();
   const originalAttributes = new WeakMap();
   const attributes = ["aria-label", "title", "placeholder", "alt"];
