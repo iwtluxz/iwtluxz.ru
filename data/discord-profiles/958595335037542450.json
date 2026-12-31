@@ -1,7 +1,7 @@
 {
   "id": "958595335037542450",
   "guildId": "1557152366208229486",
-  "member": true,
+  "member": null,
   "username": "phantom576",
   "globalName": "artemka",
   "displayName": "artemka",
@@ -18,5 +18,5 @@
   "statusText": "Ты снова скажешь, что мне да-да-да-да, похуй\nНо, сука, ты мне так нужна о-о-о-очень",
   "status": "offline",
   "activity": null,
-  "updatedAt": 1798704773742
+  "updatedAt": 1798734193861
 }

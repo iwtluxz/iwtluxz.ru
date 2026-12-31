@@ -1,30 +1,12 @@
 {
   "id": "484816707798564894",
   "guildId": "1557152366208229486",
-  "member": true,
-  "username": "iwtluz",
-  "globalName": "//",
-  "displayName": "//",
-  "avatarHash": "d5d04df93a7d2592dd4472077448a95b",
-  "avatarUrl": "https://cdn.discordapp.com/avatars/484816707798564894/d5d04df93a7d2592dd4472077448a95b.png?size=256",
-  "badges": [
-    {
-      "id": "house-bravery",
-      "label": "HypeSquad Bravery"
-    }
-  ],
-  "primaryGuild": {
-    "guildId": "1315970305243746388",
-    "tag": ".. ‼",
-    "badge": "6c6c2d3b418835606a087195e005330b"
-  },
-  "avatarDecoration": {
-    "asset": "a_7cf09c7e78d6eb35ae354acc1d5cc676",
-    "skuId": "1271174732577767626"
-  },
-  "statusText": "ww basedgod life",
-  "status": "offline",
+  "member": null,
+  "badges": [],
+  "status": null,
+  "statusText": null,
   "activity": null,
+  "avatarDecoration": null,
   "managedBy": "iwtxz-public-discord-sync",
-  "updatedAt": 1798704775999
+  "updatedAt": 1798734194304
 }
