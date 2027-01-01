@@ -1,0 +1,81 @@
+name: Verify local API against private PostgreSQL snapshot
+on:
+  push:
+    branches: [migration/iwtxz-verify-api]
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check integration configuration
+        env:
+          GOOGLE_READY: ${{ secrets.GOOGLE_CLIENT_ID != '' && secrets.GOOGLE_CLIENT_SECRET != '' }}
+          DISCORD_READY: ${{ secrets.DISCORD_CLIENT_ID != '' && secrets.DISCORD_CLIENT_SECRET != '' }}
+          MAIL_READY: ${{ secrets.SMTP_FROM != '' && secrets.SMTP_HOST != '' && secrets.SMTP_USER != '' && secrets.SMTP_PASSWORD != '' }}
+          STEAM_READY: ${{ secrets.STEAM_WEB_API_KEY != '' }}
+        run: echo "Settings Google $GOOGLE_READY Discord $DISCORD_READY Mail $MAIL_READY Steam $STEAM_READY"
+      - name: Test isolated site build and local API
+        run: |
+          set -Eeuo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund --prefix ops/postgres
+          (cd ops/postgres && node test-service.mjs)
+          npm run build
+          node --check dist/backend-client.js
+      - name: Configure verified SSH
+        env:
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          test -n "$VPS_SSH_KEY_B64" || { echo "::error::Add the VPS_SSH_KEY_B64 repository secret"; exit 1; }
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts"
+          ssh-keygen -y -f "$HOME/.ssh/id_ed25519" >/dev/null
+          ssh-keygen -lf "$HOME/.ssh/known_hosts" -E sha256 |
+            grep -F 'SHA256:40WnHW+8qMCX9JWygLwLxLUPcTiO4fPkIJPoRDeUNMo'
+
+      - name: Temporary local-only smoke test on VPS
+        env:
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -Eeuo pipefail
+          remote="${VPS_USER}@13.141.51.11"
+          opts=(-o StrictHostKeyChecking=yes -o BatchMode=yes -o IdentitiesOnly=yes -i "$HOME/.ssh/id_ed25519")
+          dst=".iwtxz-stage-49279259052-1"
+          trial="probe-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          tar czf - ops/postgres supabase/functions/steam-games/handler.mjs | ssh "${opts[@]}" "$remote" "umask 077 && cd '$dst' && mkdir '$trial' && cd '$trial' && tar xzf -"
+          ssh "${opts[@]}" "$remote" "cd '$dst' && export TRIAL='$trial' && bash -se" <<'REMOTE'
+          set -Eeuo pipefail
+          umask 077
+          export PATH="$PWD/runtime/usr/lib/postgresql/16/bin:$PATH"
+          export LD_LIBRARY_PATH="$PWD/runtime/usr/lib/x86_64-linux-gnu"
+          export PGHOST="$PWD" PGUSER=postgres PGDATABASE=iwtxz_stage MEDIA_ROOT="$PWD/media"
+          pg_ctl -D data -l postgres.log start
+          function stop_probe() {
+            if [ -n "${PID:-}" ]; then kill "$PID" 2>/dev/null || true; fi
+            pg_ctl -D "$PGHOST/data" stop
+          }
+          trap stop_probe EXIT
+          cd "$TRIAL/ops/postgres"
+          if ! psql -XAt -c "select 1 from pg_roles where rolname='iwtxz_runtime'" | grep -q 1; then
+            psql -X -v ON_ERROR_STOP=1 -f runtime.sql
+          fi
+          export PORT=18816
+          node --experimental-global-webcrypto service.mjs >service.log 2>&1 &
+          PID=$!
+          node probe.mjs
+          if test -w /etc/nginx/sites-enabled; then echo 'Site configuration writable'; else echo 'Administrator required for nginx';fi
+          cd "$PGHOST"
+          REMOTE

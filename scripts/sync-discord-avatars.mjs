@@ -20,10 +20,11 @@ export async function discoverDiscordProfiles({ root = projectRoot, fetch: fetch
   const context = { window: {} };
   vm.runInNewContext(await readFile(resolve(root, "backend-config.js"), "utf8"), context, { timeout: 1000 });
   const config = context.window.IWTXZ_BACKEND_CONFIG;
-  if (config?.provider !== "supabase") return { guildId: profileGuildId, profiles: [] };
+  const own=config?.provider==="postgres" && config.url==="https://iwtxz.su" && config.publishableKey==="public-site";
+  if (!own && config?.provider !== "supabase") return { guildId: profileGuildId, profiles: [] };
   const url = new URL(config.url);
   if (url.protocol !== "https:" || url.username || url.password || !["", "/"].includes(url.pathname) || url.search || url.hash
-      || typeof config.publishableKey !== "string" || !config.publishableKey.startsWith("sb_publishable_")) {
+      || typeof config.publishableKey !== "string" || (!own && !config.publishableKey.startsWith("sb_publishable_"))) {
     throw new Error("Discord discovery requires the public Supabase configuration.");
   }
   const guildId = validUserId.test(config.discordGuildId) ? config.discordGuildId : profileGuildId;
