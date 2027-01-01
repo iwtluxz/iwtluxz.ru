@@ -1,0 +1,67 @@
+name: Check private Firefox desktop lifetime
+on:
+  push:
+    branches:
+      - editor/consistent-layout-uid
+    paths:
+      - .github/workflows/check-pin-desktop.yml
+permissions:
+  contents: read
+concurrency:
+  group: iwtxz-site-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify desktop persistence and restart only if inactive
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          set -Eeuo pipefail
+
+          for phase in start verify; do
+            if [ "$phase" = verify ]; then sleep 22; fi
+            for n in 1 2 3; do
+              result=0
+              ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" "bash -s -- $phase" <<'CHECK' || result=$?
+          set -eu
+          cd "$HOME/.local/share/iwtxz-pinterest"
+          test "$HOME" = /home/deploy
+          loginctl show-user "$(id -u)" -p Linger
+          if [ "$1" = start ] && ! systemctl --user is-active --quiet iwtxz-pin-browser; then
+            systemctl --user reset-failed iwtxz-pin-browser 2>/dev/null || true
+            systemd-run --user --unit=iwtxz-pin-browser -p MemoryMax=1200M -p CPUQuota=75% -p NoNewPrivileges=yes -p UMask=0077 -p RuntimeMaxSec=7200 "$PWD/desktop.sh"
+            sleep 12
+          fi
+          systemctl --user is-active iwtxz-pin-browser
+          systemctl --user show iwtxz-pin-browser -p ActiveEnterTimestamp -p MainPID
+          test -s view-code
+          test -S display.sock
+          python3 - <<'PYTHON'
+          import socket
+          with socket.socket(socket.AF_UNIX) as s:
+              s.settimeout(4)
+              s.connect("display.sock")
+              assert s.recv(12).startswith(b'RFB ')
+          PYTHON
+          echo "$1: viewer socket answered and private code exists"
+          CHECK
+              if [ "$result" = 0 ]; then break; fi
+              if [ "$result" != 255 ]; then exit "$result"; fi
+              sleep 5
+            done
+            if [ "$result" != 0 ]; then exit "$result"; fi
+          done

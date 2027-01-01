@@ -1,0 +1,74 @@
+name: Diagnose Discord live presence
+on:
+  push:
+    branches:
+      - editor/consistent-layout-uid
+    paths:
+      - .github/workflows/discord-live-check.yml
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check live service and database discovery
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "${VPS_USER}@${VPS_HOST}" bash -s <<'REMOTE'
+          set -eu
+          systemctl is-active discord-live || true
+          if sudo -n -l /usr/bin/install -m 0644 /home/deploy/incoming/discord-backend-config.js /opt/iwtxz-discord/backend-config.js >/dev/null 2>&1; then echo "Authorized config install: yes"; else echo "Authorized config install: no"; fi
+          if sudo -n -l /usr/bin/install -m 0644 /home/deploy/incoming/discord-sync.mjs /opt/iwtxz-discord/scripts/sync-discord-avatars.mjs >/dev/null 2>&1; then echo "Authorized discovery install: yes"; else echo "Authorized discovery install: no"; fi
+          if sudo -n -l /usr/bin/systemctl restart discord-live >/dev/null 2>&1; then echo "Authorized Discord restart: yes"; else echo "Authorized Discord restart: no"; fi
+          for path in /opt/iwtxz-discord/backend-config.js /var/www/iwtxz-site/current/backend-config.js; do
+            if test -r "$path"; then
+              if grep -Eq 'provider:[[:space:]]*"postgres"' "$path"; then echo "$path: postgres"; else echo "$path: legacy"; fi
+              if grep -Eq 'publishableKey:[[:space:]]*"public-site"' "$path"; then echo "Public API key marker: present"; else echo "Public API key marker: absent"; fi
+              if test -w "$path"; then echo "Config writable by deploy: yes"; else echo "Config writable by deploy: no"; fi
+            else
+              echo "$path: unreadable"
+            fi
+          done
+          if grep -q 'provider==="postgres"' /opt/iwtxz-discord/scripts/sync-discord-avatars.mjs 2>/dev/null; then echo "Discord discovery supports postgres: yes"; else echo "Discord discovery supports postgres: no"; fi
+          curl -sS --max-time 8 -w '\nLocal health HTTP %{http_code}\n' http://127.0.0.1:8788/discord/health || true
+          curl -sS --max-time 8 -w '\nPublic health HTTP %{http_code}\n' https://api.iwtxz.su/discord/health || true
+          python3 - <<'PY'
+          import json, urllib.request, time, concurrent.futures
+          url='https://iwtxz.su/rest/v1/profile_published?select=username,settings&order=username.asc&limit=1000&offset=0'
+          with urllib.request.urlopen(urllib.request.Request(url,headers={'apikey':'public-site'}),timeout=10) as r:
+              data=json.load(r)
+          ids=sorted({x['settings']['discordUserId'] for x in data if x.get('settings',{}).get('discordSync') is True and str(x['settings'].get('discordUserId','')).isdigit()})
+          print('Published Discord opt-ins:',len(ids),flush=True)
+          assert ids, 'No published Discord opt-ins'
+          def check(item):
+              base, index, uid=item
+              with urllib.request.urlopen(base+'/discord/stream/'+uid,timeout=12) as r:
+                  event=None
+                  for _ in range(20):
+                      line=r.readline()
+                      if not line: break
+                      if line.startswith(b'event:'): event=line[6:].strip()
+                      if line.startswith(b'data:') and event==b'profile':
+                          profile=json.loads(line[5:])
+                          assert profile.get('id')==uid and profile.get('member') is True
+                          assert profile.get('status') in ('online','idle','dnd','offline')
+                          assert abs(time.time()*1000-profile['updatedAt'])<60000
+                          return f'{base} profile #{index}: HTTP {r.status}, fresh presence event OK'
+                  raise RuntimeError(f'{base} profile #{index}: no fresh presence event')
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              for result in pool.map(check,[(base,i,uid) for base in ['http://127.0.0.1:8788','https://api.iwtxz.su'] for i,uid in enumerate(ids,1)]):
+                  print(result,flush=True)
+          PY
+          REMOTE

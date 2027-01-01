@@ -202,3 +202,85 @@ body:has(script[data-profile="iwtlu"]) .iwtxz-name-row .name-text:not(.iwtxz-gra
   .iwtxz-player-compact.track-card .track-card-progress-row { gap:5px; }
   .iwtxz-player-compact.track-card .track-card-action-toggle { width:34px; }
 }
+
+/* Discord profile modal: independent of the public profile's typography and theme. */
+.iwtxz-discord-details {box-sizing:border-box;width:min(960px,calc(100vw - 32px));height:min(800px,calc(100dvh - 32px));max-height:calc(100dvh - 32px);margin:auto;border-radius:20px;background:#050505;color:#f2f3f5;overflow:hidden;font:14px/1.45 "Segoe UI",Arial,sans-serif;letter-spacing:normal}
+.iwtxz-discord-details *, .iwtxz-discord-details *::before,.iwtxz-discord-details *::after {box-sizing:border-box}
+.iwtxz-discord-details::backdrop {background:#000c;backdrop-filter:blur(3px)}
+.iwtxz-discord-details-surface {height:100%;min-height:0}
+.iwtxz-discord-details-content {height:100%;min-height:0;grid-template-columns:48% minmax(0,1fr)}
+.iwtxz-discord-details-identity {padding:124px 32px 32px 80px;border:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#333 transparent}
+.iwtxz-discord-details-avatar-row {gap:18px;align-items:center}
+.iwtxz-discord-details-avatar-wrap {flex:0 0 120px;width:120px;height:120px;position:relative;isolation:isolate}
+.iwtxz-discord-details-avatar {width:100%;height:100%;border-radius:50%;object-fit:cover}
+.iwtxz-discord-details-decoration {position:absolute;inset:-12%;width:124%;height:124%;object-fit:contain;pointer-events:none}
+.iwtxz-discord-details-presence {position:absolute;bottom:1px;right:1px;width:27px;height:27px;border:4px solid #050505;border-radius:50%;background:#80848e;z-index:2}
+.iwtxz-discord-details-presence[data-presence=online] {background:#23a55a}
+.iwtxz-discord-details-presence[data-presence=idle] {background:#f0b232}
+.iwtxz-discord-details-presence[data-presence=idle]::after {content:"";position:absolute;left:-3px;top:-3px;width:14px;height:14px;border-radius:50%;background:#050505}
+.iwtxz-discord-details-presence[data-presence=dnd] {background:#f23f43}
+.iwtxz-discord-details-presence[data-presence=dnd]::after {content:"";position:absolute;inset:8px 3px;height:3px;background:#050505;border-radius:2px}
+.iwtxz-discord-details-presence[data-presence=offline]::after {content:"";position:absolute;inset:5px;border-radius:50%;background:#050505}
+.iwtxz-discord-details-status {position:relative;margin:0;padding:10px 12px;border-radius:17px;background:#2b2d31;color:#f2f3f5;box-shadow:0 2px 6px #0005;font-size:12px}
+.iwtxz-discord-details-status::before,.iwtxz-discord-details-status::after {content:"";position:absolute;border-radius:50%;background:#2b2d31}
+.iwtxz-discord-details-status::before {width:15px;height:15px;left:-5px;top:-7px}
+.iwtxz-discord-details-status::after {width:8px;height:8px;left:-16px;top:-15px}
+.iwtxz-discord-details-name {margin:24px 0 7px;font:700 25px/1.25 "Segoe UI",Arial,sans-serif}
+.iwtxz-discord-details-username {font-weight:500;font-size:13px}
+.iwtxz-discord-details-badges {margin:10px 0 20px;gap:4px;padding:4px 6px;background:#202024;border-radius:6px}
+.iwtxz-discord-details-badges img {width:18px;height:18px;object-fit:contain}
+.iwtxz-discord-details-actions {display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 24px}
+.iwtxz-discord-details-actions :is(a,button) {display:inline-flex;align-items:center;justify-content:center;min-height:34px;margin:0;padding:7px 12px;border:0;border-radius:8px;background:#242427;color:#f2f3f5;text-decoration:none;font:600 12px/1.3 "Segoe UI",Arial,sans-serif;cursor:pointer}
+.iwtxz-discord-details-actions :is(a,button):hover,.iwtxz-discord-details-close:hover {background:#38383c}
+.iwtxz-discord-details-message:empty {display:none}
+.iwtxz-discord-details-identity h3 {margin:24px 0 7px;font:500 12px/1.4 "Segoe UI",Arial,sans-serif;color:#d9d9db}
+.iwtxz-discord-details-bio,.iwtxz-discord-details-member {font-size:13px;line-height:1.55;margin:0}
+.iwtxz-discord-details-bio a {color:#81a9e3;text-decoration:none}
+.iwtxz-discord-details-bio a:hover {text-decoration:underline}
+.iwtxz-discord-details-integrations {gap:12px}
+.iwtxz-discord-details-integrations a {display:flex;align-items:center;gap:9px;text-decoration:none;font-size:13px}
+.iwtxz-discord-integration-icon {display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border-radius:7px;background:#f4f4f4;color:#171719;font-weight:700}
+.iwtxz-discord-integration-icon[data-service=spotify] {color:#169f53}
+.iwtxz-discord-details-main {display:flex;flex-direction:column;min-height:0;padding:58px 48px 16px 18px;overflow:hidden}
+.iwtxz-discord-details-tabs {flex:none;gap:24px}
+.iwtxz-discord-details-tab {padding:9px 0 12px;font:600 13px/1.4 "Segoe UI",Arial,sans-serif}
+.iwtxz-discord-details-panel {overflow:auto;min-height:0;padding:12px 0 4px;scrollbar-width:thin;scrollbar-color:#333 transparent;outline:none}
+.iwtxz-discord-widget {background:#19191b;border-radius:16px;margin:0 0 12px;padding:15px 16px}
+.iwtxz-discord-widget h4 {font-weight:600;margin:0 0 9px;font-size:14px}
+.iwtxz-discord-featured {padding:12px 16px}
+.iwtxz-discord-game-list {gap:15px}
+.iwtxz-discord-game-list .iwtxz-discord-game {align-items:center;gap:15px}
+.iwtxz-discord-game-list .iwtxz-discord-game img,.iwtxz-discord-game-list .iwtxz-discord-game-placeholder {width:88px;height:118px;flex:0 0 88px;border-radius:7px}
+.iwtxz-discord-game-body strong {font-weight:600;color:#f2f3f5}
+.iwtxz-discord-game-tags {gap:5px;margin-top:8px}
+.iwtxz-discord-game-tags span {padding:3px 6px;background:#111113;border:0;border-radius:4px;color:#e0e0e1;font-size:10px;line-height:1.4}
+.iwtxz-discord-game-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.iwtxz-discord-game-grid .iwtxz-discord-game {gap:0;position:relative;overflow:hidden;border-radius:8px}
+.iwtxz-discord-game-grid .iwtxz-discord-game img,.iwtxz-discord-game-grid .iwtxz-discord-game-placeholder {width:100%;height:auto;aspect-ratio:3/4;flex:none;border-radius:8px}
+.iwtxz-discord-game-grid .iwtxz-discord-game-body {position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#000e);padding:20px 6px 6px;font-size:10px;opacity:0;transition:opacity .15s}
+.iwtxz-discord-game-grid .iwtxz-discord-game:hover .iwtxz-discord-game-body {opacity:1}
+.iwtxz-discord-game-grid .iwtxz-discord-game-tags {display:none}
+.iwtxz-discord-game-more {display:block;margin:10px 0 0;padding:0;border:0;background:transparent;color:#ddd;font:14px/1.5 "Segoe UI",Arial,sans-serif;cursor:pointer}
+.iwtxz-discord-game-more:hover {color:#fff;text-decoration:underline}
+@media(max-width:850px) and (min-width:651px) {
+  .iwtxz-discord-details-identity {padding:100px 20px 24px 34px}
+  .iwtxz-discord-details-main {padding:54px 24px 16px 12px}
+  .iwtxz-discord-details-avatar-wrap {width:96px;height:96px;flex-basis:96px}
+  .iwtxz-discord-game-grid {gap:8px}
+}
+@media(max-width:650px) {
+  .iwtxz-discord-details {width:calc(100vw - 20px);height:auto;max-height:calc(100dvh - 20px);overflow:auto;border-radius:16px}
+  .iwtxz-discord-details-surface,.iwtxz-discord-details-content {height:auto;min-height:0}
+  .iwtxz-discord-details-content {display:block}
+  .iwtxz-discord-details-identity {padding:56px 24px 24px;overflow:visible}
+  .iwtxz-discord-details-main {display:block;padding:0 20px 20px;overflow:visible}
+  .iwtxz-discord-details-panel {overflow:visible}
+  .iwtxz-discord-details-avatar-wrap {width:96px;height:96px;flex-basis:96px}
+  .iwtxz-discord-details-avatar {width:100%;height:100%}
+  .iwtxz-discord-game-grid {gap:8px}
+}
+
+/* Live Discord activity is distinct from manually curated game collections. */
+.iwtxz-discord-live-heading {display:flex;align-items:center;gap:7px}
+.iwtxz-discord-live-heading::before {content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#23a55a;box-shadow:0 0 8px #23a55a55}
+.iwtxz-discord-live-note {margin:5px 0 0;color:#a6a6ab;font-size:12px;line-height:1.4;overflow-wrap:anywhere}

@@ -1,0 +1,19 @@
+[Unit]
+Description=iwtxz profile API
+Requires=iwtxz-postgres.service
+After=iwtxz-postgres.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/iwtxz-current/app
+EnvironmentFile=%h/.config/iwtxz/integrations.env
+Environment=PGHOST=%h/iwtxz-current
+Environment=MEDIA_ROOT=%h/iwtxz-current/media
+Environment=PORT=8816
+ExecStart=/usr/bin/node --experimental-global-webcrypto ops/postgres/service.mjs
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

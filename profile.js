@@ -18,6 +18,8 @@
   const overlay = byId("entryOverlay");
   const entryButton = byId("entryButton");
   const pageMessage = byId("pageMessage");
+  pageMessage.hidden = true;
+  pageMessage.textContent = "";
   let currentSite = null;
   const playlistPlayer=window.IwtxzMusicPlaylist?.createPlayback({root:player,audio,
     canPlay:()=>Boolean(currentSite)&&entered&&!previewSuspended,
@@ -220,6 +222,32 @@
     }
   }
 
+  // Resume only when the page itself expects video playback. Never reload
+  // a healthy stream or discard buffered data during ordinary buffering.
+  let previousTime=-1, stalledSince=0, lastRecovery=-Infinity;
+  function recoverBackground(){
+    if(!entered || previewSuspended || document.hidden || reducedMotion.matches ||
+       backgroundVideo.hidden || currentSite?.backgroundType!=='video'){
+      stalledSince=0;previousTime=-1;return;
+    }
+    const now=performance.now();
+    if(previousTime!==backgroundVideo.currentTime){
+      previousTime=backgroundVideo.currentTime;stalledSince=now;
+    }
+    if(backgroundVideo.paused&&!backgroundVideo.error)void backgroundVideo.play().catch(()=>{});
+    if(now-stalledSince<6000 || now-lastRecovery<30000)return;
+    lastRecovery=now;
+    if(backgroundVideo.error || backgroundVideo.readyState<2){
+      backgroundVideo.load();
+    }else if(backgroundVideo.buffered.length && Number.isFinite(backgroundVideo.duration)){
+      try{backgroundVideo.currentTime=(previousTime+.05)%backgroundVideo.duration;}catch{}
+    }
+    void backgroundVideo.play().catch(()=>{});
+  }
+  window.setInterval(recoverBackground,2000);
+  window.addEventListener('pageshow',recoverBackground);
+  backgroundVideo.addEventListener('canplay',recoverBackground);
+
   function prepareStaticBackground() {
     if (!reducedMotion.matches || currentSite?.backgroundType !== "video" || backgroundVideo.hidden) return;
     backgroundVideo.pause();
@@ -271,6 +299,36 @@
     }
   }
 
+  function prepareInitialMedia(site) {
+    const pending = [];
+    function waitForImage(img) {
+      if (!img || !img.getAttribute("src") || img.hidden) return;
+      if (typeof img.decode === "function") pending.push(img.decode().catch(() => {}));
+      else if (!img.complete) pending.push(new Promise(resolve => {
+        img.addEventListener("load", resolve, {once:true});
+        img.addEventListener("error", resolve, {once:true});
+      }));
+    }
+    waitForImage(byId("profileAvatar"));
+    waitForImage(byId("musicCover"));
+    const url = assetUrl(site.background, "background");
+    if (url && site.backgroundType === "video") {
+      if (backgroundVideo.readyState < 2 && !backgroundVideo.error) {
+        pending.push(new Promise(resolve => {
+          backgroundVideo.addEventListener("loadeddata", resolve, {once:true});
+          backgroundVideo.addEventListener("error", resolve, {once:true});
+          backgroundVideo.preload = "auto";
+        }));
+      }
+    } else if (url) {
+      const img = new Image();
+      img.src = url;
+      waitForImage(img);
+    }
+    if (document.fonts?.status === "loading") pending.push(document.fonts.ready);
+    return Promise.allSettled(pending);
+  }
+
   function applySite(input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) return;
     const site = {
@@ -317,6 +375,22 @@
     setLink("steamLink", site.steam);
     window.IwtxzProfileFeatures?.renderSocials(document.querySelector(".profile-socials"), site);
     customization?.apply(site);
+    const frame=byId('profileAvatar').closest('.profile-avatar-frame');
+    const developer=site.owner==='iwtlu';
+    const uid=String(site.profileUid||'');
+    frame?.querySelector('.profile-identity-tip')?.remove();
+    if(frame && (developer || /^[1-9]\d*$/.test(uid))) {
+      const tip=document.createElement('span');
+      tip.className='profile-identity-tip';
+      tip.dataset.kind=developer?'developer':'uid';
+      tip.textContent=developer?'Активный разработчик':'UID: #'+uid;
+      if(developer){
+        const icon=document.createElement('img');
+        icon.src='img/curomi.gif';icon.alt='';tip.append(icon);
+      }
+      frame.tabIndex=0;
+      frame.append(tip);
+    }
     window.IwtxzProfileFeatures?.showProfileViews(site, { preview: isPreview });
     fitProfileName();
     applyMusicTrack(site);
@@ -344,8 +418,15 @@
     };
     if(firstRender){
       const ready=customization?.prepareInitialLayout?.();
-      if(ready)void ready.then(finishInitialRender,finishInitialRender);
-      else finishInitialRender();
+      if (isPreview) {
+        if (ready) void ready.then(finishInitialRender,finishInitialRender);
+        else finishInitialRender();
+      } else {
+        let timer;
+        const deadline = new Promise(resolve => {timer = setTimeout(resolve, 4000);});
+        void Promise.race([Promise.allSettled([ready, prepareInitialMedia(site)]), deadline])
+          .finally(() => clearTimeout(timer)).then(finishInitialRender, finishInitialRender);
+      }
     }
     syncAudio();
   }
@@ -423,6 +504,8 @@
     const selectedUsername = params.get("u") || generatedUsername || routeUsername || "";
     const username = /^[a-z0-9][a-z0-9_-]{2,31}$/i.test(selectedUsername) ? selectedUsername.toLowerCase() : "";
     if (!username) {
+      document.body.classList.remove("is-loading");
+      pageMessage.hidden = false;
       pageMessage.textContent = "Профиль не выбран. Открой свою страницу из личного кабинета.";
       return;
     }
@@ -445,6 +528,8 @@
         applySite(data.site);
       })
       .catch((error) => {
+        document.body.classList.remove("is-loading");
+        pageMessage.hidden = false;
         pageMessage.textContent = error.message || "Не удалось загрузить страницу.";
         const retry=document.createElement('button');retry.type='button';retry.className='profile-retry';retry.textContent='Повторить загрузку';
         retry.addEventListener('click',()=>{const fresh=new URL(location.href);fresh.searchParams.set('_reload',Date.now());location.replace(fresh.href);});

@@ -1,0 +1,43 @@
+name: Start private Firefox browser for Pinterest
+on:
+  push:
+    branches:
+      - editor/consistent-layout-uid
+    paths:
+      - .github/workflows/start-pin-browser.yml
+permissions:
+  contents: read
+concurrency:
+  group: iwtxz-site-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Launch private Pinterest desktop after keyboard setup
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/known_hosts"
+          set -Eeuo pipefail
+          bash -n ops/pinterest/setup.sh
+          bash -n ops/pinterest/browser.sh
+          for n in 1 2 3; do
+            result=0
+            tar -C ops/pinterest -czf - setup.sh browser.sh desktop.sh | ssh -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=20 "$VPS_USER@$VPS_HOST" 'set -eu; umask 077; mkdir -p "$HOME/.local/share/iwtxz-pinterest"; cd "$HOME/.local/share/iwtxz-pinterest"; tar -xzf -; bash setup.sh' || result=$?
+            if [ "$result" = 0 ]; then exit 0; fi
+            if [ "$result" != 255 ]; then exit "$result"; fi
+            sleep 7
+          done
+          exit 1
