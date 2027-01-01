@@ -1,0 +1,80 @@
+name: Check migration prerequisites
+on:
+  push:
+    branches: [migration/iwtxz-check]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check database read access
+        env:
+          SOURCE_URI: ${{ secrets.SUPABASE_DB_URL }}
+          SOURCE_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import os, subprocess, sys
+          from urllib.parse import urlsplit,unquote
+          try:
+              uri=os.environ['SOURCE_URI'].strip().strip('"').strip("'")
+              if 'postgres' not in uri or '://' not in uri or '@' not in uri:
+                  sys.exit('Expected PostgreSQL URI, not a password or project URL')
+              credentials,server=uri.split('://',1)[1].rsplit('@',1)
+              username,_,raw=credentials.partition(':')
+              u=urlsplit('postgres://'+server)
+              if not (u.hostname.endswith('.pooler.supabase.com') or u.hostname=='db.hxgboekmqvhpuotddart.supabase.co'):
+                  sys.exit('Use Session pooler hostname')
+              if u.port not in (None,5432,6543): sys.exit('Check pooler port')
+              password=os.environ['SOURCE_PASSWORD'] or unquote(raw)
+              if not password or password in ('[YOUR-PASSWORD]','[YOUR-DATABASE-PASSWORD]','YOUR-PASSWORD'):
+                  sys.exit('Missing database password. Set SUPABASE_DB_PASSWORD.')
+              if not os.environ['SOURCE_PASSWORD'] and password.startswith('[') and password.endswith(']'):password=password[1:-1]
+              env=dict(PGHOST=u.hostname,PGPORT=str(u.port or 5432),PGDATABASE='postgres',PGUSER=unquote(username),PGPASSWORD=password,PGSSLMODE='require',PGCONNECT_TIMEOUT='15',PATH=os.environ['PATH'])
+          except Exception:
+              sys.exit('Check SUPABASE_DB_URL format and password placeholder')
+          sql="""begin read only;
+          select 'known schema',not exists(select from pg_tables where schemaname in ('public','private') and tablename not in
+          ('profile_accounts','profile_published','profile_drafts','profile_owner_claims','profile_view_totals','profile_daily_visitors','profile_ranking_visitors','profile_login_attempts','referral_codes_v2','referral_invites_v2','referral_diamonds_v2','referral_primary_diamond_v3'));
+          select 'known storage',not exists(select from storage.buckets where id!='profile-assets' or not public);
+          select 'media under 1 GiB',sum((metadata->>'size')::bigint)<1073741824 from storage.objects where bucket_id='profile-assets';
+          select 'login protection',not exists(select from auth.mfa_factors where status='verified');
+          rollback;"""
+          p=subprocess.run(['psql','-XAtq','-v','ON_ERROR_STOP=1'],input=sql,text=True,env=env,capture_output=True)
+          if p.returncode:
+              sys.exit(next((label for term,label in [('password authentication failed','Login rejected'),('permission denied','Read permission missing'),('timeout','Connection timeout'),('Tenant or user','Check region and username'),('could not translate','Check hostname'),('Network is unreachable','Select IPv4 session pooler')] if term in p.stderr),'Connection or schema check failed'))
+          print(p.stdout)
+          PY
+      - name: Configure verified SSH
+        env:
+          VPS_SSH_KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+        run: |
+          set -Eeuo pipefail
+          test -n "$VPS_SSH_KEY_B64" || { echo "::error::Add the VPS_SSH_KEY_B64 repository secret"; exit 1; }
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s' "$VPS_SSH_KEY_B64" | base64 --decode > "$HOME/.ssh/id_ed25519"
+          cat > "$HOME/.ssh/known_hosts" <<'KNOWN_HOSTS'
+          13.141.51.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIf1lc+CAf/RAo6eYUCf+70iI4HrJ4j35ziWpRs3jnIT root@(none)
+          KNOWN_HOSTS
+          chmod 600 "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts"
+          ssh-keygen -y -f "$HOME/.ssh/id_ed25519" >/dev/null
+          ssh-keygen -lf "$HOME/.ssh/known_hosts" -E sha256 |
+            grep -F 'SHA256:40WnHW+8qMCX9JWygLwLxLUPcTiO4fPkIJPoRDeUNMo'
+
+      - name: Check system packages
+        env:
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          ssh -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 "${VPS_USER}@13.141.51.11" 'sh -s' <<'REMOTE'
+          . /etc/os-release
+          echo "$ID $VERSION_ID"
+          node -v
+          uname -m
+          for tool in apt-get dpkg-deb npm pg_config; do command -v "$tool" || true; done
+          if test -w "$HOME";then echo 'Writable home';fi
+          if test -d /usr/lib/postgresql;then echo 'postgres installed';fi
+          if systemctl --user is-system-running >/dev/null 2>&1;then echo 'user services available';fi
+          apt-cache policy postgresql-16 postgresql-17 postgresql-18 | grep Candidate || true
+          REMOTE
